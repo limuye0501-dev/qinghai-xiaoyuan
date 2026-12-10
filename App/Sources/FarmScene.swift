@@ -772,9 +772,10 @@ final class FarmScene: SKScene {
             // The tower stands on the right-hand headland, so the beam sweeps left across the bay
             // instead of into the book and settings buttons.
             let t = Date().timeIntervalSinceReferenceDate
-            let on = 0.55 + 0.45 * max(0, sin(t * 0.45))
-            let down = 0.22 + 0.38 * (0.5 + 0.5 * sin(t * 0.45))
-            let len = 780.0
+            let on = 0.7 + 0.3 * max(0, sin(t * 0.45))
+            // Steep enough that the wedge crosses the water under the back button, not through it.
+            let down = 0.78 + 0.22 * (0.5 + 0.5 * sin(t * 0.45))
+            let len = 640.0
             let half = 0.08
             func tip(_ delta: Double) -> CGPoint {
                 let a = down + delta
