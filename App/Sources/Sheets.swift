@@ -539,7 +539,7 @@ struct KitchenView: View {
             ZStack(alignment: .bottom) {
                 kitchenArt(geo.size)
                 if let dish = session.cook.recipeId.flatMap({ DISH_BY_ID($0) }) {
-                    namePlaque(dish.name, geo: geo)
+                    namePlaque(dish.name, geo: geo.size)
                     if session.cook.step >= 2 || session.cook.done {
                         plated(dish, geo: geo)
                     } else {
