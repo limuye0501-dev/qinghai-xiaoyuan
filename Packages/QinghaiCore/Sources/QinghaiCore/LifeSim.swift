@@ -51,9 +51,18 @@ public final class Flyer {
         self.hue = hue; fade = 1; life = 0
     }
 }
-public struct Spot { public var x, y: Double }
-public struct Avoid { public var x, y, r: Double }
-public struct FlyBox { public var x0, x1, y0, y1: Double }
+public struct Spot {
+    public var x, y: Double
+    public init(x: Double, y: Double) { self.x = x; self.y = y }
+}
+public struct Avoid {
+    public var x, y, r: Double
+    public init(x: Double, y: Double, r: Double) { self.x = x; self.y = y; self.r = r }
+}
+public struct FlyBox {
+    public var x0, x1, y0, y1: Double
+    public init(x0: Double, x1: Double, y0: Double, y1: Double) { self.x0 = x0; self.x1 = x1; self.y0 = y0; self.y1 = y1 }
+}
 
 public final class Flyers {
     public var r: () -> Double

@@ -220,7 +220,7 @@ final class GameSession: ObservableObject {
         }
         let hc = heroCanvas()
         let moving = hero.moving
-        bird?.update(dt, hero: (x: hc.x, y: hc.y, moving: moving && mode == "yard"))
+        bird?.update(dt, hero: (x: Double(hc.x), y: Double(hc.y), moving: moving && mode == "yard"))
         if wx == "rain" || wx == "snow" { soak(now()) }
         hudAlpha = cine.kind == "full" ? max(0.12, 1 - cine.p * 0.88) : 1
         if let b = banner {
