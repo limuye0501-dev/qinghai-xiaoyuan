@@ -226,7 +226,7 @@ final class GameSession: ObservableObject {
         let moving = hero.moving
         bird?.update(dt, hero: (x: Double(hc.x), y: Double(hc.y), moving: moving && mode == "yard"))
         if wx == "rain" || wx == "snow" { soak(now()) }
-        hudAlpha = cine.kind == "full" ? max(0.12, 1 - cine.p * 0.88) : 1
+        hudAlpha = (cine.kind == "full" && cine.p > 0.4) ? 0 : 1
         if shot != "closeup", let b = banner {
             banner?.life -= dt
             if b.life <= 0 { banner = nil }

@@ -18,7 +18,7 @@ final class FarmScene: SKScene {
     private var soilMaskKey = ""
     private var furrowNode = SKShapeNode()
     private var flyerNodes: [SKSpriteNode] = []
-    private let birdNode = SKShapeNode(ellipseOf: CGSize(width: 16, height: 10))
+    private let birdNode = SKShapeNode(ellipseOf: CGSize(width: 28, height: 16))
     private var lanterns: [SKShapeNode] = []
     private var wires: [SKShapeNode] = []
     private let tower = SKSpriteNode()
@@ -47,6 +47,7 @@ final class FarmScene: SKScene {
         stage.addChild(bg)
         stage.addChild(envTint)
         stage.addChild(scroll)
+        scroll.zPosition = 12
         scroll.addChild(soilCrop)
         soilCrop.addChild(soilSprite)
         soilCrop.addChild(wetSprite)
@@ -60,7 +61,7 @@ final class FarmScene: SKScene {
         soilSprite.zPosition = 1
         wetSprite.zPosition = 2
         snowBlanket.zPosition = 3
-        birdNode.fillColor = SKColor(red: 0.45, green: 0.32, blue: 0.18, alpha: 1)
+        birdNode.fillColor = SKColor(red: 0.42, green: 0.28, blue: 0.16, alpha: 1)
         birdNode.strokeColor = SKColor(red: 0.2, green: 0.14, blue: 0.08, alpha: 1)
         birdNode.lineWidth = 1
         birdNode.zPosition = 180
@@ -233,6 +234,7 @@ final class FarmScene: SKScene {
             let image = renderer.image { ctx in
                 let c = ctx.cgContext
                 c.setFillColor(UIColor.white.cgColor)
+                c.setShadow(offset: .zero, blur: 14, color: UIColor.white.cgColor)
                 for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
                     let pts = [g.tl, g.tr, g.br, g.bl]
                     let cx = pts.reduce(0.0) { $0 + Double($1.x) } / 4
@@ -277,13 +279,20 @@ final class FarmScene: SKScene {
         snowBlanket.isHidden = !snow || open == 0
         if soilSprite.texture == nil { soilSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_dry.png") }
         if wetSprite.texture == nil { wetSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_wet.png") }
+        if s.day.night > 0.45 {
+            soilSprite.color = SKColor(red: 0.42, green: 0.34, blue: 0.28, alpha: 1)
+            soilSprite.colorBlendFactor = 0.4
+        } else {
+            soilSprite.color = SKColor(red: 0.72, green: 0.5, blue: 0.28, alpha: 1)
+            soilSprite.colorBlendFactor = 0.28
+        }
         let fieldSize = CGSize(width: CGFloat(L.W), height: CGFloat(max(L.fieldBot, 1)))
         for sp in [soilSprite, wetSprite, snowBlanket] {
             sp.size = fieldSize
             sp.position = CGPoint(x: CGFloat(L.W / 2), y: CGFloat(H - L.fieldBot / 2))
         }
-        wetSprite.alpha = open == 0 ? 0 : CGFloat(0.28 + 0.32 * Double(watered) / Double(open))
-        if s.weatherKind == "rain" { wetSprite.alpha = max(wetSprite.alpha, 0.46) }
+        wetSprite.alpha = open == 0 ? 0 : CGFloat(0.16 + 0.2 * Double(watered) / Double(open))
+        if s.weatherKind == "rain" { wetSprite.alpha = max(wetSprite.alpha, 0.34) }
         snowBlanket.alpha = 0.72
         // Four long furrows per unlocked row, the way the prototype traces the tilled field.
         for r in rows {
@@ -304,10 +313,9 @@ final class FarmScene: SKScene {
             }
         }
         furrowNode.path = furrows
-        furrowNode.isHidden = open == 0
-        furrowNode.strokeColor = snow
-            ? SKColor(red: 0.62, green: 0.7, blue: 0.82, alpha: 0.55)
-            : SKColor(red: 0.32, green: 0.2, blue: 0.1, alpha: 0.4)
+        furrowNode.isHidden = open == 0 || snow
+        furrowNode.strokeColor = SKColor(red: 0.55, green: 0.36, blue: 0.18, alpha: 0.7)
+        furrowNode.lineWidth = 2.6
         // A few stable clods so empty earth isn't a flat slab.
         soilNode.removeAllChildren()
         if !snow {
@@ -350,7 +358,7 @@ final class FarmScene: SKScene {
                 node.texture = ArtBook.shared.subtexture(file: pack.file, frame: fr)
                 node.colorBlendFactor = 0
                 let flap = 0.55 + 0.45 * abs(sin(b.t * (b.rest > 0 ? 2.0 : 14.0)))
-                node.size = CGSize(width: CGFloat(36 * flap), height: 28)
+                node.size = CGSize(width: CGFloat(48 * flap), height: 36)
                 node.alpha = 1
                 node.xScale = b.tx >= b.x ? 1 : -1
             }
@@ -376,8 +384,8 @@ final class FarmScene: SKScene {
         let strings = F.strings.filter { $0.count == 2 }
         while wires.count < strings.count {
             let n = SKShapeNode()
-            n.strokeColor = SKColor(red: 0.28, green: 0.18, blue: 0.12, alpha: 0.85)
-            n.lineWidth = 2.2
+            n.strokeColor = SKColor(red: 0.45, green: 0.32, blue: 0.16, alpha: 0.95)
+            n.lineWidth = 3.2
             n.fillColor = .clear
             n.zPosition = 69
             stage.addChild(n)
@@ -385,19 +393,19 @@ final class FarmScene: SKScene {
         }
         let need = strings.count * F.perString
         while lanterns.count < need {
-            let n = SKShapeNode(ellipseOf: CGSize(width: 26, height: 30))
+            let n = SKShapeNode(ellipseOf: CGSize(width: 36, height: 44))
             n.zPosition = 70
             n.lineWidth = 1
             let cap = SKShapeNode(rectOf: CGSize(width: 16, height: 5), cornerRadius: 1)
             cap.fillColor = SKColor(red: 0.23, green: 0.16, blue: 0.12, alpha: 1)
             cap.strokeColor = .clear
-            cap.position = CGPoint(x: 0, y: 15)
+            cap.position = CGPoint(x: 0, y: 22)
             cap.name = "capA"
             n.addChild(cap)
             let capB = SKShapeNode(rectOf: CGSize(width: 16, height: 5), cornerRadius: 1)
             capB.fillColor = cap.fillColor
             capB.strokeColor = .clear
-            capB.position = CGPoint(x: 0, y: -15)
+            capB.position = CGPoint(x: 0, y: -22)
             n.addChild(capB)
             let glow = SKShapeNode(circleOfRadius: 22)
             glow.fillColor = SKColor(red: 1, green: 0.9, blue: 0.55, alpha: 0.55)
@@ -574,14 +582,34 @@ final class FarmScene: SKScene {
             }
         }
         guard let frame else { hero.isHidden = true; return }
-        hero.isHidden = s.mode != "yard"
         hero.texture = ArtBook.shared.subtexture(file: file, frame: frame)
+        hero.anchorPoint = CGPoint(x: frame.ax / frame.w, y: (frame.h - frame.ay) / frame.h)
+        hero.xScale = s.hero.face >= 0 ? 1 : -1
+        if s.mode == "pier", let L = s.layout {
+            // Prototype seats her on the planks at pier-image (446, 958), feet a little below.
+            let g = pierFrame(L)
+            let fx = g.ox + 446 * g.s
+            let fy = g.oy + 1038 * g.s
+            if hero.parent !== self {
+                hero.removeFromParent()
+                addChild(hero)
+            }
+            let sc = C().chars.heroScale * 0.9 * scaleMul
+            hero.size = CGSize(width: frame.w * sc, height: frame.h * sc)
+            hero.position = CGPoint(x: CGFloat(fx), y: CGFloat(H - fy))
+            hero.zPosition = 40
+            hero.isHidden = false
+            return
+        }
+        if hero.parent !== stage {
+            hero.removeFromParent()
+            stage.addChild(hero)
+        }
+        hero.isHidden = s.mode != "yard"
         let sc = C().chars.heroScale * scaleMul
         hero.size = CGSize(width: frame.w * sc, height: frame.h * sc)
-        hero.anchorPoint = CGPoint(x: frame.ax / frame.w, y: (frame.h - frame.ay) / frame.h)
         let c = s.heroCanvas()
         hero.position = CGPoint(x: c.x, y: H - c.y)
-        hero.xScale = s.hero.face >= 0 ? 1 : -1
         let footWorld = s.hero.pos?.y ?? (s.layout!.hero.y + s.camY)
         hero.zPosition = CGFloat(footWorld + 8)
     }
@@ -600,8 +628,19 @@ final class FarmScene: SKScene {
     private func drawBanner(_ s: GameSession, H: Double) {
         guard let b = s.banner, s.mode == "yard" else { banner.isHidden = true; return }
         banner.isHidden = false
-        banner.text = b.text
-        banner.position = CGPoint(x: b.x + 54, y: H - b.y)
+        banner.verticalAlignmentMode = .center
+        banner.horizontalAlignmentMode = .center
+        let shadow = NSShadow()
+        shadow.shadowColor = UIColor(white: 0, alpha: 0.72)
+        shadow.shadowBlurRadius = 4
+        shadow.shadowOffset = CGSize(width: 0, height: 1)
+        banner.attributedText = NSAttributedString(string: b.text, attributes: [
+            .font: UIFont.systemFont(ofSize: 22, weight: .semibold),
+            .foregroundColor: UIColor(red: 1, green: 0.98, blue: 0.9, alpha: 1),
+            .shadow: shadow
+        ])
+        // Sit the count above the fruit, clear of the girl standing to the left of the plant.
+        banner.position = CGPoint(x: CGFloat(b.x + 78), y: CGFloat(H - (b.y - 150.0)))
     }
 
     private func drawWeather(_ s: GameSession, H: Double) {
@@ -737,7 +776,8 @@ final class FarmScene: SKScene {
             path.closeSubpath()
             beamShape.path = path
             let snowDim = s.weatherKind == "snow" ? 0.7 : 1.0
-            beamShape.alpha = CGFloat(0.85 * night * max(0.25, on) * snowDim)
+            beamShape.fillColor = SKColor(red: 1, green: 0.95, blue: 0.78, alpha: 0.72)
+            beamShape.alpha = CGFloat(night * max(0.55, on) * snowDim)
         }
     }
 

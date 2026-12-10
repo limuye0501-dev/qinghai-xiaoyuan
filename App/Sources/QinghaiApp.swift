@@ -327,7 +327,9 @@ struct PierChrome: View {
             Text(session.fish.phase == "bite" ? "咬钩了！快收竿！" : (session.fish.phase == "waiting" ? "浮漂在轻轻晃…" : "抛竿，等等海面"))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
-                .shadow(radius: 2)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.38), in: Capsule())
                 .padding(.bottom, 6)
             Button(session.fish.canReel ? "收竿" : "抛竿") { session.castLine() }
                 .font(.system(size: 18, weight: .bold))
