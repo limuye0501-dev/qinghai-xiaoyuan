@@ -1107,7 +1107,8 @@ final class FarmScene: SKScene {
     /// Puddles on the path and short splash rings over the lawn and the beds.
     private func drawRainGround(_ s: GameSession, H: Double, raining: Bool, W: Double) {
         let pathY = s.layout?.cat.y ?? H * 0.82
-        let spots: [(Double, Double, Double)] = [(0.18, 0, 54), (0.47, 8, 40), (0.80, -2, 60)]
+        // Keep the right puddle off the cat, who sits at the right edge of the path.
+        let spots: [(Double, Double, Double)] = [(0.22, 0, 58), (0.46, 6, 42), (0.64, -2, 50)]
         for (i, puddle) in puddles.enumerated() {
             puddle.isHidden = !raining
             guard raining, i < spots.count else { continue }
@@ -1117,32 +1118,32 @@ final class FarmScene: SKScene {
             puddle.yScale = CGFloat(spot.2 / 45)
         }
         let t = Date().timeIntervalSinceReferenceDate
-        let top = (s.layout?.lawnBox.minY ?? 200) + 80
-        let bot = H - 80
         for k in splashes.indices {
             let n = splashes[k]
             guard raining else { n.isHidden = true; continue }
-            let per = 0.55 + Double(k % 5) * 0.09
+            let per = 0.7 + Double(k % 5) * 0.08
             let phase = (t + Double(k) * 0.377) / per
             let ph = phase - floor(phase)
-            if ph > 0.42 {
+            if ph > 0.62 {
                 n.isHidden = true
                 continue
             }
-            let q = ph / 0.42
+            let q = ph / 0.62
             let nn = floor(phase)
             let u = (Double(k) * 0.618 + nn * 0.371).truncatingRemainder(dividingBy: 1.0)
             let v = (Double(k) * 0.283 + nn * 0.529).truncatingRemainder(dividingBy: 1.0)
             let uu = u < 0 ? u + 1 : u
             let vv = v < 0 ? v + 1 : v
-            let x = 24 + uu * (W - 48)
-            let y = top + vv * max(40, bot - top)
+            let x = 40 + uu * (W - 80)
+            // Bias rings onto the tilled bed, where the prototype's splashes read.
+            let y = H * (0.42 + vv * 0.32)
             n.isHidden = false
             n.position = CGPoint(x: CGFloat(x), y: CGFloat(H - y))
-            let sc = CGFloat(0.55 + 0.9 * vv) * CGFloat(0.35 + q)
+            n.lineWidth = 2.2
+            let sc = CGFloat(1.1 + 2.2 * q)
             n.xScale = sc
-            n.yScale = sc * 0.45
-            n.alpha = CGFloat((1 - q) * 0.85)
+            n.yScale = sc * 0.42
+            n.alpha = CGFloat((1 - q) * 0.95)
         }
     }
 
