@@ -30,6 +30,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: 晴海小院
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [zh-Hans, en, zh-Hant, ja, ko, es, fr, de, pt-BR, it, ru, th, vi, id]
         CFBundleAllowMixedLocalizations: false
