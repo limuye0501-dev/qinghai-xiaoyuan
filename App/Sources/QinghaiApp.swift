@@ -13,6 +13,13 @@ struct QinghaiApp: App {
     }
 }
 
+private func sheetFills(_ kind: SheetKind) -> Bool {
+    switch kind {
+    case .paywall, .cook, .orders, .shop, .book: return true
+    default: return false
+    }
+}
+
 struct RootView: View {
     @ObservedObject var session: GameSession
     @State private var scene = FarmScene()
@@ -20,8 +27,9 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let top = geo.safeAreaInsets.top
-            let bot = geo.safeAreaInsets.bottom
+            // ignoresSafeArea() below reports insets of 0, which parked the coin on the clock.
+            let top = max(geo.safeAreaInsets.top, 59)
+            let bot = max(geo.safeAreaInsets.bottom, 34)
             ZStack(alignment: .topLeading) {
                 SpriteView(scene: scene)
                     .ignoresSafeArea()
@@ -31,9 +39,11 @@ struct RootView: View {
                     KitchenView(session: session)
                 } else {
                     HudOverlay(session: session, top: top, bottom: bot, size: geo.size)
-                    OrderBoard(session: session, top: top, bottom: bot, size: geo.size)
-                        .opacity(session.boardAlpha)
-                        .allowsHitTesting(session.boardAlpha > 0.2)
+                    if session.mode == "yard" {
+                        OrderBoard(session: session, top: top, bottom: bot, size: geo.size)
+                            .opacity(session.boardAlpha)
+                            .allowsHitTesting(session.boardAlpha > 0.2)
+                    }
                     if session.mode == "pier" { PierChrome(session: session) }
                     if let toast = session.toast {
                         Text(toast)
@@ -60,7 +70,7 @@ struct RootView: View {
         .ignoresSafeArea()
         .sheet(item: $session.sheet) { kind in
             SheetHost(kind: kind, session: session)
-                .presentationDetents(kind == .paywall || kind == .cook ? [.large] : [.medium, .large])
+                .presentationDetents(sheetFills(kind) ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
         }
         .onChange(of: phase) { _, p in
@@ -305,7 +315,7 @@ struct PierChrome: View {
                 Spacer()
             }
             .padding(.horizontal, 16)
-            .padding(.top, 54)
+            .padding(.top, 118)
             Spacer()
             if let name = session.catchName {
                 Text(name)

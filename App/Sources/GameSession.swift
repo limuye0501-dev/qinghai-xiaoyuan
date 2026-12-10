@@ -189,12 +189,16 @@ final class GameSession: ObservableObject {
         let route: (Stand, Stand) -> [Pt] = { a, b in
             routeAlongRidges(RidgeField { c, y in layout.ridgeX(c, y) }, a, b)
         }
-        hero.update(dt, home: envHome, route: route, idleSec: WALK.idleSec)
-        if var act = heroAct {
-            act.t += dt
-            heroAct = act.t > act.dur + 0.4 ? nil : act
+        // The close-up screenshot has to still be zoomed in after the capture delay.
+        // Letting the cine timer and the walk home run would end the push-in first.
+        if shot != "closeup" {
+            hero.update(dt, home: envHome, route: route, idleSec: WALK.idleSec)
+            if var act = heroAct {
+                act.t += dt
+                heroAct = act.t > act.dur + 0.4 ? nil : act
+            }
+            cine.update(dt)
         }
-        cine.update(dt)
         let wx = weatherKind
         let particles = reduceMotion ? 0.4 : 1.0
         rain.n = Int(56 * particles)
@@ -223,7 +227,7 @@ final class GameSession: ObservableObject {
         bird?.update(dt, hero: (x: Double(hc.x), y: Double(hc.y), moving: moving && mode == "yard"))
         if wx == "rain" || wx == "snow" { soak(now()) }
         hudAlpha = cine.kind == "full" ? max(0.12, 1 - cine.p * 0.88) : 1
-        if let b = banner {
+        if shot != "closeup", let b = banner {
             banner?.life -= dt
             if b.life <= 0 { banner = nil }
         }
