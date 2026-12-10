@@ -244,11 +244,10 @@ final class FarmScene: SKScene {
             moonLift.color = SKColor(red: 0.45, green: 0.62, blue: 1, alpha: 1)
             moonLift.alpha = CGFloat(0.22 * night)
         } else if s.weatherKind == "rain" && s.mode == "yard" {
-            envTint.color = SKColor(red: 0.55, green: 0.63, blue: 0.75, alpha: 1)
-            envTint.blendMode = .multiply
-            envTint.alpha = 0.42
-            nightVeil.color = SKColor(red: 0.11, green: 0.16, blue: 0.27, alpha: 1)
-            nightVeil.alpha = 0.16
+            // A light cool veil. Multiply crushed the raked bed to a black slab.
+            envTint.alpha = 0
+            nightVeil.color = SKColor(red: 0.16, green: 0.24, blue: 0.36, alpha: 1)
+            nightVeil.alpha = 0.20
             moonLift.alpha = 0
         } else {
             envTint.alpha = 0
@@ -868,7 +867,7 @@ final class FarmScene: SKScene {
 
     /// Padlock and the coin price of the next row, above the field. Tap buys it.
     private func drawLock(_ s: GameSession, H: Double) {
-        guard s.mode == "yard", let L = s.layout else { lockRoot.isHidden = true; return }
+        guard s.mode == "yard", let L = s.layout, s.cine.kind != "full" else { lockRoot.isHidden = true; return }
         let i = nextUnlockPlot(s.state)
         guard i >= 0, i < L.plots.count, i < s.state.plots.count, !s.state.plots[i].unlocked else {
             lockRoot.isHidden = true
