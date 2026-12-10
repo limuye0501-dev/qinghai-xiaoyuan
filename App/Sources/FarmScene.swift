@@ -15,7 +15,7 @@ final class FarmScene: SKScene {
     private let skyTint = SKSpriteNode()
     private let soilLift = SKSpriteNode()
     private let lockRoot = SKNode()
-    private let lockPrice = SKLabelNode(fontNamed: "PingFangSC-Semibold")
+    private let lockPrice = SKLabelNode()
     private let lockPill = SKShapeNode()
     private let lockCoin = SKShapeNode(circleOfRadius: 9)
     private var lockBuilt = false
@@ -44,7 +44,7 @@ final class FarmScene: SKScene {
     private let hero = SKSpriteNode()
     private let cat = SKSpriteNode()
     private var decorNodes: [String: SKSpriteNode] = [:]
-    private let banner = SKLabelNode(fontNamed: "PingFangSC-Semibold")
+    private let banner = SKLabelNode()
     private var rainNodes: [SKSpriteNode] = []
     private var puddles: [SKShapeNode] = []
     private var splashes: [SKShapeNode] = []
@@ -974,12 +974,16 @@ final class FarmScene: SKScene {
         let gated = plotGated(s.state, i)
         let cost = nextUnlockCost(s.state)
         let afford = !gated && s.state.coins >= cost
-        let label = gated ? "完整版" : "\(cost)"
-        lockPrice.text = label
-        lockPrice.fontColor = gated ? .white : (afford
-            ? SKColor(red: 0.17, green: 0.16, blue: 0.14, alpha: 1)
-            : SKColor(red: 0.86, green: 0.33, blue: 0.24, alpha: 1))
-        let textW = CGFloat(label.count * (gated ? 20 : 14) + 18)
+        let label = gated ? tr("完整版") : "\(cost)"
+        let priceColor: UIColor = gated ? .white : (afford
+            ? UIColor(red: 0.17, green: 0.16, blue: 0.14, alpha: 1)
+            : UIColor(red: 0.86, green: 0.33, blue: 0.24, alpha: 1))
+        // System font via attributed text: covers Latin, Cyrillic, Thai, Vietnamese, Kana and Hangul alike.
+        lockPrice.attributedText = NSAttributedString(string: label, attributes: [
+            .font: UIFont.systemFont(ofSize: gated ? 20 : 22, weight: .semibold),
+            .foregroundColor: priceColor
+        ])
+        let textW = lockPrice.frame.width + 18
         let w = max(88, textW + 36)
         lockPill.path = CGPath(roundedRect: CGRect(x: -w / 2, y: -16, width: w, height: 32), cornerWidth: 16, cornerHeight: 16, transform: nil)
         lockPill.fillColor = gated

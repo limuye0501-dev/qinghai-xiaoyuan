@@ -8,7 +8,6 @@ struct QinghaiApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(session: session)
-                .environment(\.locale, Locale(identifier: "zh-Hans"))
         }
     }
 }
@@ -46,7 +45,10 @@ struct RootView: View {
                     }
                     if session.mode == "pier" { PierChrome(session: session) }
                     if let toast = session.toast {
-                        Text(toast)
+                        Text(tr(toast))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                            .minimumScaleFactor(0.8)
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color(red: 0.17, green: 0.23, blue: 0.21))
                             .padding(.horizontal, 16)
@@ -80,7 +82,7 @@ struct RootView: View {
             if p == .active {
                 let back = resume(session.state, session.wallNow())
                 if back.awayMs > 30_000 && !back.ripened.isEmpty {
-                    session.toast = "欢迎回来！有 \(back.ripened.count) 株作物等你收获"
+                    session.toast = trf("欢迎回来！有 %ld 株作物等你收获", back.ripened.count)
                 }
             }
         }
@@ -103,11 +105,15 @@ struct CharacterSelect: View {
         ZStack {
             Color(red: 0.62, green: 0.8, blue: 0.9).ignoresSafeArea()
             VStack(spacing: 22) {
-                Text("晴海小院")
+                Text(tr("晴海小院"))
                     .font(.system(size: 40, weight: .bold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(Color(red: 0.2, green: 0.28, blue: 0.26))
-                Text("选一个孩子，开始照看这块院子")
+                Text(tr("选一个孩子，开始照看这块院子"))
                     .font(.system(size: 16))
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(Color(red: 0.36, green: 0.43, blue: 0.4))
                 HStack(spacing: 18) {
                     charButton("girl", "小芽")
@@ -121,8 +127,8 @@ struct CharacterSelect: View {
         Button { pick(id) } label: {
             VStack(spacing: 8) {
                 portrait(id)
-                Text(name).font(.system(size: 22, weight: .bold))
-                Text(id == "girl" ? "女孩" : "男孩").font(.system(size: 14, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
+                Text(tr(name)).font(.system(size: 22, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(tr(id == "girl" ? "女孩" : "男孩")).font(.system(size: 14, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
             }
             .frame(width: 140, height: 210)
             .background(Color(red: 0.95, green: 0.97, blue: 0.93), in: RoundedRectangle(cornerRadius: 22))
@@ -157,8 +163,11 @@ struct HudOverlay: View {
                     Button { tap(b.id) } label: {
                         VStack(spacing: 2) {
                             buttonArt(idx).frame(width: CGFloat(b.r) * s * 1.7, height: CGFloat(b.r) * s * 1.7)
-                            Text(label(b.id))
+                            Text(tr(label(b.id)))
                                 .font(.system(size: 12, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(maxWidth: CGFloat(b.r) * s * 2.6)
                                 .foregroundStyle(.white)
                                 .shadow(color: .black.opacity(0.45), radius: 1, y: 1)
                         }
@@ -175,7 +184,7 @@ struct HudOverlay: View {
         HStack(spacing: 6) {
             Circle().fill(Color(red: 0.97, green: 0.78, blue: 0.18)).frame(width: 22, height: 22)
                 .overlay(Circle().stroke(Color(red: 0.79, green: 0.54, blue: 0.07), lineWidth: 2))
-            Text(formatCoins(session.state.coins))
+            Text(coinText(session.state.coins))
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundStyle(Color(red: 1, green: 0.96, blue: 0.85))
                 .lineLimit(1)
@@ -256,13 +265,18 @@ struct OrderBoard: View {
         let orders = session.state.orders.list
         Button { session.open(.orders) } label: {
             VStack(spacing: 2) {
-                Text("订单")
+                Text(tr("订单"))
                     .font(.system(size: 15, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(Color(red: 0.95, green: 0.94, blue: 0.89))
                 Rectangle().fill(Color.white.opacity(0.45)).frame(width: 40, height: 1)
                 if orders.isEmpty {
-                    Text("今日已清")
+                    Text(tr("今日已清"))
                         .font(.system(size: 13, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(Color.white.opacity(0.8))
                         .padding(.top, 8)
                 } else {
@@ -311,8 +325,10 @@ struct PierChrome: View {
     @ObservedObject var session: GameSession
     var body: some View {
         VStack(spacing: 10) {
-            Text("码头钓鱼")
+            Text(tr("码头钓鱼"))
                 .font(.system(size: 15, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .frame(height: 32)
@@ -326,8 +342,10 @@ struct PierChrome: View {
                     .background(Cozy.paper, in: RoundedRectangle(cornerRadius: 16))
             }
             if session.fish.phase == "bite" {
-                Text("咬钩了！快收竿！")
+                Text(tr("咬钩了！快收竿！"))
                     .font(.system(size: 16, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(height: 36)
@@ -337,8 +355,10 @@ struct PierChrome: View {
                 session.castLine()
             }
             .frame(width: 200)
-            Button("回院子") { session.leavePier() }
+            Button(tr("回院子")) { session.leavePier() }
                 .font(.system(size: 15, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(Color(red: 0.95, green: 0.96, blue: 0.94))
                 .frame(width: 120, height: 40)
                 .background(Color(red: 0.56, green: 0.60, blue: 0.58), in: RoundedRectangle(cornerRadius: 14))
