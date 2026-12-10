@@ -1,0 +1,8 @@
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+Qinghai.xcodeproj/
+.DS_Store
+.build/
+Packages/*/.build/

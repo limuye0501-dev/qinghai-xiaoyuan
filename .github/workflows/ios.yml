@@ -1,0 +1,208 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One run per ref. A push to a PR branch used to start both the push job and the
+# pull_request job; macOS minutes were paying for both.
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logic-tests:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Swift test (QinghaiCore)
+        working-directory: Packages/QinghaiCore
+        run: swift test
+
+  build-simulator:
+    runs-on: macos-latest
+    needs: logic-tests
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Qinghai.xcodeproj \
+            -scheme Qinghai \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
+      - name: Screenshots and playthrough
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          python3 << 'PY'
+          import json, subprocess
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          devices = json.loads(raw)["devices"]
+          rows = []
+          runtimes = []
+          for runtime, devs in devices.items():
+              if "iOS" not in runtime:
+                  continue
+              runtimes.append(runtime)
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      rows.append(d)
+                      print("device", d["name"], d["udid"])
+          def pick(pred):
+              found = [d for d in rows if pred(d["name"])]
+              return found[-1]["udid"] if found else None
+          pro = pick(lambda n: "Pro Max" in n and "16" not in n and "15" not in n and "14" not in n) or pick(lambda n: "Pro Max" in n)
+          six_names = (
+              "iPhone 11 Pro Max", "iPhone XS Max", "iPhone 8 Plus",
+              "iPhone 14 Plus", "iPhone 13 Pro Max", "iPhone 12 Pro Max",
+          )
+          six = pick(lambda n: n in six_names)
+          if not six:
+              types = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devicetypes", "-j"]))
+              have = {t.get("identifier", ""): t.get("name", "") for t in types.get("devicetypes", [])}
+              print("devicetype sample", sorted(n for n in have.values() if "iPhone" in n)[:40])
+              wanted = [
+                  "com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro-Max",
+                  "com.apple.CoreSimulator.SimDeviceType.iPhone-XS-Max",
+                  "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus",
+                  "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max",
+                  "com.apple.CoreSimulator.SimDeviceType.iPhone-12-Pro-Max",
+              ]
+              runtime = runtimes[-1] if runtimes else ""
+              for ident in wanted:
+                  if ident not in have or not runtime:
+                      continue
+                  name = "QH-" + have[ident]
+                  try:
+                      six = subprocess.check_output(["xcrun", "simctl", "create", name, ident, runtime], text=True).strip()
+                      print("created", name, six, "runtime", runtime)
+                      break
+                  except subprocess.CalledProcessError as exc:
+                      print("create failed", ident, exc)
+          open("/tmp/sims.txt","w").write(f"{pro or ''}\n{six or ''}\n")
+          print("6.9", pro, "6.5", six)
+          if not pro:
+              raise SystemExit("no Pro Max simulator")
+          if not six:
+              raise SystemExit("no 6.5-inch simulator (1242x2688 or 1284x2778)")
+          PY
+          PRO=$(sed -n '1p' /tmp/sims.txt)
+          SIX=$(sed -n '2p' /tmp/sims.txt)
+          APP=$(find build/Build/Products -name "Qinghai.app" -path "*iphonesimulator*" | head -1)
+          echo "APP=$APP"
+          boot() {
+            # Only one simulator at a time. Booting a second device while the
+            # 6.9" phone is still up hangs bootstatus until the job times out.
+            xcrun simctl shutdown all || true
+            xcrun simctl boot "$1" || true
+            xcrun simctl bootstatus "$1" -b &
+            bp=$!
+            i=0
+            while kill -0 "$bp" 2>/dev/null; do
+              i=$((i+1))
+              if [ "$i" -gt 180 ]; then
+                echo "bootstatus timed out for $1"
+                kill "$bp" || true
+                wait "$bp" || true
+                return 1
+              fi
+              sleep 1
+            done
+            wait "$bp" || return 1
+            # The iOS 26 simulator posts a "Ready for Apple Intelligence" banner over the first frames.
+            xcrun simctl spawn "$1" defaults write com.apple.springboard SBShowAppleIntelligence -bool NO || true
+            xcrun simctl spawn "$1" defaults write com.apple.intelligence.support IntelligenceEnabled -bool NO || true
+            xcrun simctl spawn "$1" defaults write com.apple.suggestions SuggestionsAppEnabled -bool NO || true
+            xcrun simctl install "$1" "$APP"
+            xcrun simctl status_bar "$1" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          }
+          shot() {
+            UDID=$1; DIR=$2; NAME=$3; shift 3
+            mkdir -p "$DIR"
+            xcrun simctl terminate "$UDID" com.limuye.qinghaixiaoyuan || true
+            xcrun simctl launch "$UDID" com.limuye.qinghaixiaoyuan -demo "$@" -AppleLanguages "(zh-Hans)"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "$DIR/$NAME.png"
+          }
+          capture() {
+            UDID=$1; DIR=$2
+            boot "$UDID"
+            shot "$UDID" "$DIR" garden -shot garden -hour 11 -weather clear
+            shot "$UDID" "$DIR" night -shot night
+            shot "$UDID" "$DIR" rain -shot rain
+            shot "$UDID" "$DIR" snow -shot snow
+            shot "$UDID" "$DIR" closeup -shot closeup
+            shot "$UDID" "$DIR" fishing -shot fishing
+            shot "$UDID" "$DIR" pier-night -shot pier-night
+            shot "$UDID" "$DIR" cook -shot cook
+            shot "$UDID" "$DIR" paywall -shot paywall
+            shot "$UDID" "$DIR" orders -shot orders
+            shot "$UDID" "$DIR" shop -shot shop
+          }
+          capture "$PRO" screenshots-6.9
+          mkdir -p video
+          xcrun simctl terminate "$PRO" com.limuye.qinghaixiaoyuan || true
+          xcrun simctl launch "$PRO" com.limuye.qinghaixiaoyuan -demo -tour -AppleLanguages "(zh-Hans)"
+          sleep 2
+          xcrun simctl io "$PRO" recordVideo --codec=h264 --force video/playthrough.mov &
+          REC=$!
+          sleep 70
+          kill -INT $REC || true
+          wait $REC || true
+          xcrun simctl shutdown "$PRO" || true
+          if ! boot "$SIX"; then
+            echo "retrying 6.5 boot"
+            xcrun simctl shutdown "$SIX" || true
+            sleep 3
+            boot "$SIX"
+          fi
+          capture "$SIX" screenshots-6.5
+          ls -la screenshots-6.9 screenshots-6.5 video
+          missing=0
+          for dir in screenshots-6.9 screenshots-6.5; do
+            for name in garden night rain snow closeup fishing pier-night cook paywall orders shop; do
+              if [ ! -s "$dir/$name.png" ]; then echo "missing $dir/$name.png"; missing=1; fi
+            done
+          done
+          if [ ! -s video/playthrough.mov ]; then echo "missing playthrough"; missing=1; fi
+          if [ "$missing" = 1 ]; then exit 1; fi
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p crashes
+          find ~/Library/Logs/DiagnosticReports -name "*Qinghai*" -o -name "*qinghai*" 2>/dev/null | head -5 | while read -r f; do cp "$f" crashes/ || true; done
+          ls -la crashes || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-6.9
+          path: screenshots-6.9/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-6.5
+          path: screenshots-6.5/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playthrough
+          path: video/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-reports
+          path: crashes/

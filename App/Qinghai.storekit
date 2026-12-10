@@ -1,0 +1,31 @@
+{
+  "identifier" : "QinghaiStore",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "18.00",
+      "familyShareable" : false,
+      "internalID" : "qinghai.fullunlock",
+      "localizations" : [
+        {
+          "description" : "解锁玉米、西瓜、土豆、甜椒、稀有鱼、家传菜、院子摆件和晴海祭。一次购买，没有广告，也没有体力。",
+          "displayName" : "完整版",
+          "locale" : "zh_Hans"
+        }
+      ],
+      "productID" : "com.limuye.qinghaixiaoyuan.fullunlock",
+      "referenceName" : "完整版",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "qinghaixiaoyuan",
+    "_developerTeamID" : "D53V28KTGW",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_Hans",
+    "_storefront" : "CHN",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 3, "minor" : 0 }
+}
