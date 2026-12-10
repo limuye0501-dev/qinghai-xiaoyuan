@@ -293,8 +293,8 @@ final class FarmScene: SKScene {
             guard let i = at["\(r),\(c)"], i < s.state.plots.count else { return false }
             return s.state.plots[i].unlocked
         }
+        if s.weatherKind == "snow" { return }
         var n = 0
-        let snow = s.weatherKind == "snow"
         for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
             let sides: [((CGPoint, CGPoint), Int, Int)] = [
                 ((g.tl, g.tr), g.row - 1, g.col),
@@ -316,13 +316,13 @@ final class FarmScene: SKScene {
                     let ox = x - ix / mag * 6
                     let oy = y - iy / mag * 3
                     let dirt = SKShapeNode(ellipseOf: CGSize(width: 34, height: 12))
-                    dirt.fillColor = SKColor(red: 0.72, green: 0.55, blue: 0.34, alpha: snow ? 0.35 : 0.72)
+                    dirt.fillColor = SKColor(red: 0.72, green: 0.55, blue: 0.34, alpha: 0.72)
                     dirt.strokeColor = .clear
                     dirt.position = CGPoint(x: CGFloat(ox), y: CGFloat(H - oy))
                     dirt.zRotation = CGFloat(atan2(by - ay, bx - ax))
                     dirt.zPosition = 8
                     fringeRoot.addChild(dirt)
-                    if !snow, n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
+                    if n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
                         let sp = SKSpriteNode(texture: SKTexture(image: img))
                         let sc: CGFloat = 0.22
                         sp.size = CGSize(width: img.size.width * sc, height: img.size.height * sc)
@@ -507,7 +507,7 @@ final class FarmScene: SKScene {
             SKColor(red: 0.95, green: 0.63, blue: 0.23, alpha: 1)
         ]
         // Strings start to the right of the order board so paper lanterns never cover its text.
-        let clearX = L.board.maxX + 18
+        let clearX = L.board.maxX + 40
         var index = 0
         for (w, wire) in strings.enumerated() {
             let a = wire[0], b = wire[1]
@@ -837,7 +837,7 @@ final class FarmScene: SKScene {
             let t = Date().timeIntervalSinceReferenceDate
             let on = 0.7 + 0.3 * max(0, sin(t * 0.45))
             // Steep enough that the wedge crosses the water under the back button, not through it.
-            let down = 0.16 + 0.18 * (0.5 + 0.5 * sin(t * 0.45))
+            let down = 0.32 + 0.12 * (0.5 + 0.5 * sin(t * 0.45))
             let len = 480.0
             let half = 0.035
             func tip(_ delta: Double) -> CGPoint {

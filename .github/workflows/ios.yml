@@ -2,8 +2,15 @@ name: iOS CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# One run per ref. A push to a PR branch used to start both the push job and the
+# pull_request job; macOS minutes were paying for both.
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   logic-tests:
@@ -35,7 +42,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
       - name: Screenshots and playthrough
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: |
           set -euo pipefail
           python3 << 'PY'
@@ -95,8 +102,24 @@ jobs:
           APP=$(find build/Build/Products -name "Qinghai.app" -path "*iphonesimulator*" | head -1)
           echo "APP=$APP"
           boot() {
+            # Only one simulator at a time. Booting a second device while the
+            # 6.9" phone is still up hangs bootstatus until the job times out.
+            xcrun simctl shutdown all || true
             xcrun simctl boot "$1" || true
-            xcrun simctl bootstatus "$1" -b
+            xcrun simctl bootstatus "$1" -b &
+            bp=$!
+            i=0
+            while kill -0 "$bp" 2>/dev/null; do
+              i=$((i+1))
+              if [ "$i" -gt 180 ]; then
+                echo "bootstatus timed out for $1"
+                kill "$bp" || true
+                wait "$bp" || true
+                return 1
+              fi
+              sleep 1
+            done
+            wait "$bp" || return 1
             # The iOS 26 simulator posts a "Ready for Apple Intelligence" banner over the first frames.
             xcrun simctl spawn "$1" defaults write com.apple.springboard SBShowAppleIntelligence -bool NO || true
             xcrun simctl spawn "$1" defaults write com.apple.intelligence.support IntelligenceEnabled -bool NO || true
@@ -128,7 +151,6 @@ jobs:
             shot "$UDID" "$DIR" shop -shot shop
           }
           capture "$PRO" screenshots-6.9
-          capture "$SIX" screenshots-6.5
           mkdir -p video
           xcrun simctl terminate "$PRO" com.limuye.qinghaixiaoyuan || true
           xcrun simctl launch "$PRO" com.limuye.qinghaixiaoyuan -demo -tour -AppleLanguages "(zh-Hans)"
@@ -138,6 +160,14 @@ jobs:
           sleep 70
           kill -INT $REC || true
           wait $REC || true
+          xcrun simctl shutdown "$PRO" || true
+          if ! boot "$SIX"; then
+            echo "retrying 6.5 boot"
+            xcrun simctl shutdown "$SIX" || true
+            sleep 3
+            boot "$SIX"
+          fi
+          capture "$SIX" screenshots-6.5
           ls -la screenshots-6.9 screenshots-6.5 video
           missing=0
           for dir in screenshots-6.9 screenshots-6.5; do
