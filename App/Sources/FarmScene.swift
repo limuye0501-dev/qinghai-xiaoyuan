@@ -324,7 +324,7 @@ final class FarmScene: SKScene {
                     fringeRoot.addChild(dirt)
                     if !snow, n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
                         let sp = SKSpriteNode(texture: SKTexture(image: img))
-                        let sc = 0.22
+                        let sc: CGFloat = 0.22
                         sp.size = CGSize(width: img.size.width * sc, height: img.size.height * sc)
                         sp.anchorPoint = CGPoint(x: 0.5, y: 0.1)
                         let fx = x - ix / mag * 14
