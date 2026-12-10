@@ -174,7 +174,7 @@ struct ShopSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center) {
-                Text("院子小店").font(.system(size: 24, weight: .bold))
+                Text("院子小店").font(.system(size: 28, weight: .bold))
                 Spacer()
                 if !session.ownedFull {
                     Button("完整版") { session.open(.paywall) }
@@ -297,7 +297,7 @@ struct PaywallSheet: View {
     private var paywallBody: some View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("完整版").font(.system(size: 26, weight: .bold))
+                Text("完整版").font(.system(size: 28, weight: .bold))
                 Spacer(minLength: 8)
                 Text(session.ownedFull ? "已解锁，谢谢支持" : "让小院再大一点、再热闹一点")
                     .font(.system(size: 13, weight: .semibold))

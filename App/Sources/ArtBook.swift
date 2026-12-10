@@ -106,6 +106,30 @@ final class ArtBook {
         return crop(base, frame(frames[i]))
     }
 
+    func fishPose(_ id: String) -> (file: String, frames: [(frame: SpriteFrame, tx: Double, ty: Double)])? {
+        guard let book = atlas["r11"] as? [String: Any],
+              let sheet = book["fishPose"] as? [String: Any],
+              let who = sheet[id] as? [String: Any],
+              let file = who["file"] as? String,
+              let arr = who["frames"] as? [[String: Any]] else { return nil }
+        let frames = arr.map { f in
+            (frame: frame(f), tx: f["tx"] as? Double ?? 0.9, ty: f["ty"] as? Double ?? 0.1)
+        }
+        return (file, frames)
+    }
+
+    func meadowIcon(_ name: String) -> UIImage? {
+        guard let book = atlas["r12"] as? [String: Any],
+              let sheet = book["meadow"] as? [String: Any],
+              let ids = sheet["ids"] as? [String],
+              let i = ids.firstIndex(of: name),
+              let frames = sheet["frames"] as? [[String: Any]],
+              i < frames.count,
+              let file = sheet["file"] as? String,
+              let base = uiImage(file: file) else { return nil }
+        return crop(base, frame(frames[i]))
+    }
+
     func tuftFrames() -> (file: String, frames: [SpriteFrame])? {
         guard let main = atlas["main"] as? [String: Any],
               let field = main["field"] as? [String: Any],

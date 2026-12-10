@@ -95,7 +95,7 @@ struct SheetTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(Cozy.ink)
+                Text(title).font(.system(size: 28, weight: .bold)).foregroundStyle(Cozy.ink)
                 Spacer(minLength: 8)
                 Button { session.closeSheet() } label: {
                     Image(systemName: "xmark")

@@ -528,6 +528,7 @@ final class GameSession: ObservableObject {
         state.orders.nextId = 4
         state.decor.placed["lantern"] = true
         state.decor.placed["flower_pot"] = true
+        state.decor.placed["well_flowers"] = true
         switch name {
         case "night":
             hourOverride = 22
@@ -560,10 +561,8 @@ final class GameSession: ObservableObject {
         case "fishing":
             mode = "pier"
             hourOverride = 11
-            fish.phase = "waiting"
-            fish.t = 1
-            fish.biteAt = 4
-            fish.fishId = "bream"
+            fish.phase = "ready"
+            fish.t = 0
         case "pier-night":
             mode = "pier"
             hourOverride = 22
@@ -572,9 +571,9 @@ final class GameSession: ObservableObject {
             fullGranted = true
             state.life.projects = state.life.projects ?? [:]
             state.life.projects?["lighthouse"] = true
-            fish.phase = "waiting"
-            fish.t = 2
-            fish.biteAt = 5
+            fish.phase = "bite"
+            fish.t = 0.4
+            fish.biteAt = 1
             fish.fishId = "moonfish"
         case "cook":
             mode = "kitchen"

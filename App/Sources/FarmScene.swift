@@ -36,6 +36,11 @@ final class FarmScene: SKScene {
     private var snowNodes: [SKShapeNode] = []
     private var stream: [SKShapeNode] = []
     private let pierRoot = SKNode()
+    private let fisher = SKSpriteNode()
+    private let fishLine = SKShapeNode()
+    private let bobber = SKNode()
+    private var fishShadows: [SKShapeNode] = []
+    private var fisherBuilt = false
     private var pierLayers: [String: SKSpriteNode] = [:]
     private let beam = SKSpriteNode(color: SKColor(red: 1, green: 0.93, blue: 0.7, alpha: 1), size: CGSize(width: 520, height: 16))
     private let vignette = SKSpriteNode(color: .black, size: .zero)
@@ -212,6 +217,12 @@ final class FarmScene: SKScene {
         stage.isHidden = !yard
         scroll.isHidden = !yard
         pierRoot.isHidden = s.mode != "pier"
+        if s.mode != "pier" {
+            fisher.isHidden = true
+            fishLine.isHidden = true
+            bobber.isHidden = true
+            fishShadows.forEach { $0.isHidden = true }
+        }
         for n in rainNodes { n.isHidden = s.mode != "yard" }
         for n in snowNodes { n.isHidden = s.mode != "yard" }
     }
@@ -269,14 +280,13 @@ final class FarmScene: SKScene {
         soilCrop.maskNode = soilMaskSprite
     }
 
-    /// Grass tufts along every dug edge that meets meadow, so the field isn't a hard rectangle.
+    /// A low band of trodden dirt and a few small flowers where the bed meets the lawn.
     private func placeFringe(_ s: GameSession, L: YardLayout, H: Double) {
-        let key = soilMaskKey
+        let key = soilMaskKey + (s.weatherKind == "snow" ? "s" : "")
         if key == fringeKey, fringeRoot.children.count > 0 { return }
         fringeKey = key
         fringeRoot.removeAllChildren()
-        guard let pack = ArtBook.shared.tuftFrames(), let img = ArtBook.shared.uiImage(file: pack.file), !pack.frames.isEmpty else { return }
-        let textures = pack.frames.map { SKTexture(image: crop(img, $0)) }
+        let flowers = ["daisy", "buttercup", "clover", "dandelion", "forgetmenot", "cosmos"]
         var at: [String: Int] = [:]
         for (i, g) in L.plots.enumerated() { at["\(g.row),\(g.col)"] = i }
         func open(_ r: Int, _ c: Int) -> Bool {
@@ -284,6 +294,7 @@ final class FarmScene: SKScene {
             return s.state.plots[i].unlocked
         }
         var n = 0
+        let snow = s.weatherKind == "snow"
         for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
             let sides: [((CGPoint, CGPoint), Int, Int)] = [
                 ((g.tl, g.tr), g.row - 1, g.col),
@@ -295,26 +306,35 @@ final class FarmScene: SKScene {
                 let ax = Double(edge.0.x), ay = Double(edge.0.y)
                 let bx = Double(edge.1.x), by = Double(edge.1.y)
                 let len = max(1, hypot(bx - ax, by - ay))
-                var dist = 10.0
-                while dist < len - 8 {
+                var dist = 6.0
+                while dist < len - 4 {
                     let u = dist / len
                     let x = ax + (bx - ax) * u
                     let y = ay + (by - ay) * u
                     let ix = g.x - x, iy = g.y - y
                     let mag = max(1, hypot(ix, iy))
-                    let px = x + ix / mag * 8
-                    let py = y + iy / mag * 4
-                    let fi = n % pack.frames.count
-                    let fr = pack.frames[fi]
-                    let sp = SKSpriteNode(texture: textures[fi])
-                    let sc = 0.38 + Double(n % 3) * 0.06
-                    sp.size = CGSize(width: CGFloat(fr.w * sc), height: CGFloat(fr.h * sc))
-                    sp.anchorPoint = CGPoint(x: CGFloat(fr.ax / max(fr.w, 1)), y: CGFloat((fr.h - fr.ay) / max(fr.h, 1)))
-                    sp.position = CGPoint(x: CGFloat(px), y: CGFloat(H - py))
-                    sp.zPosition = 9
-                    fringeRoot.addChild(sp)
+                    let ox = x - ix / mag * 6
+                    let oy = y - iy / mag * 3
+                    let dirt = SKShapeNode(ellipseOf: CGSize(width: 34, height: 12))
+                    dirt.fillColor = SKColor(red: 0.72, green: 0.55, blue: 0.34, alpha: snow ? 0.35 : 0.72)
+                    dirt.strokeColor = .clear
+                    dirt.position = CGPoint(x: CGFloat(ox), y: CGFloat(H - oy))
+                    dirt.zRotation = CGFloat(atan2(by - ay, bx - ax))
+                    dirt.zPosition = 8
+                    fringeRoot.addChild(dirt)
+                    if !snow, n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
+                        let sp = SKSpriteNode(texture: SKTexture(image: img))
+                        let sc = 0.22
+                        sp.size = CGSize(width: img.size.width * sc, height: img.size.height * sc)
+                        sp.anchorPoint = CGPoint(x: 0.5, y: 0.1)
+                        let fx = x - ix / mag * 14
+                        let fy = y - iy / mag * 8
+                        sp.position = CGPoint(x: CGFloat(fx), y: CGFloat(H - fy))
+                        sp.zPosition = 10
+                        fringeRoot.addChild(sp)
+                    }
                     n += 1
-                    dist += 18
+                    dist += 22
                 }
             }
         }
@@ -341,11 +361,11 @@ final class FarmScene: SKScene {
         if soilSprite.texture == nil { soilSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_dry.png") }
         if wetSprite.texture == nil { wetSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_wet.png") }
         if s.day.night > 0.45 {
-            soilSprite.color = SKColor(red: 0.42, green: 0.34, blue: 0.28, alpha: 1)
-            soilSprite.colorBlendFactor = 0.4
+            soilSprite.color = SKColor(red: 0.55, green: 0.62, blue: 0.72, alpha: 1)
+            soilSprite.colorBlendFactor = 0.62
         } else {
-            soilSprite.color = SKColor(red: 0.86, green: 0.64, blue: 0.40, alpha: 1)
-            soilSprite.colorBlendFactor = 0.5
+            soilSprite.color = SKColor(red: 0.84, green: 0.66, blue: 0.42, alpha: 1)
+            soilSprite.colorBlendFactor = 0.72
         }
         let fieldSize = CGSize(width: CGFloat(L.W), height: CGFloat(max(L.fieldBot, 1)))
         for sp in [soilSprite, wetSprite, snowBlanket] {
@@ -593,10 +613,9 @@ final class FarmScene: SKScene {
                 decorNodes[d.id] = n
                 return n
             }()
-            let file = "assets/ui/decor.png"
             node.isHidden = false
-            if let tex = ArtBook.shared.texture(file: file) {
-                node.texture = tex
+            if let img = ArtBook.shared.iconImage(d.id) {
+                node.texture = SKTexture(image: img)
             }
             let fy = d.fy ?? 0.5
             let fx = d.fx ?? 0.5
@@ -647,20 +666,8 @@ final class FarmScene: SKScene {
         hero.texture = ArtBook.shared.subtexture(file: file, frame: frame)
         hero.anchorPoint = CGPoint(x: frame.ax / frame.w, y: (frame.h - frame.ay) / frame.h)
         hero.xScale = s.hero.face >= 0 ? 1 : -1
-        if s.mode == "pier", let L = s.layout {
-            // Prototype seats her on the planks at pier-image (446, 958), feet a little below.
-            let g = pierFrame(L)
-            let fx = g.ox + 446 * g.s
-            let fy = g.oy + 1038 * g.s
-            if hero.parent !== self {
-                hero.removeFromParent()
-                addChild(hero)
-            }
-            let sc = C().chars.heroScale * 0.9 * scaleMul
-            hero.size = CGSize(width: frame.w * sc, height: frame.h * sc)
-            hero.position = CGPoint(x: CGFloat(fx), y: CGFloat(H - fy))
-            hero.zPosition = 40
-            hero.isHidden = false
+        if s.mode == "pier" {
+            hero.isHidden = true
             return
         }
         if hero.parent !== stage {
@@ -754,9 +761,8 @@ final class FarmScene: SKScene {
         let w = iw * s, h = ih * s
         func clamp(_ v: Double, _ a: Double, _ b: Double) -> Double { min(b, max(a, v)) }
         let ox = clamp(L.W * 0.5 - 500 * s, L.W - w, 0)
-        // 750 (not the browser's 830) drops the headland below the iPhone status bar,
-        // so the tower and its lamp sit on the visible hillside.
-        let oy = clamp(L.H * 0.56 - 750 * s, L.H - h, 0)
+        // Same cover-fit as the prototype: zoom 1.2, focus on the seat-to-float gap.
+        let oy = clamp(L.H * 0.56 - 830 * s, L.H - h, 0)
         return (s, ox, oy, w, h)
     }
 
@@ -831,9 +837,9 @@ final class FarmScene: SKScene {
             let t = Date().timeIntervalSinceReferenceDate
             let on = 0.7 + 0.3 * max(0, sin(t * 0.45))
             // Steep enough that the wedge crosses the water under the back button, not through it.
-            let down = 0.78 + 0.22 * (0.5 + 0.5 * sin(t * 0.45))
-            let len = 640.0
-            let half = 0.08
+            let down = 0.16 + 0.18 * (0.5 + 0.5 * sin(t * 0.45))
+            let len = 480.0
+            let half = 0.035
             func tip(_ delta: Double) -> CGPoint {
                 let a = down + delta
                 return CGPoint(x: lamp.x - CGFloat(cos(a) * len), y: lamp.y - CGFloat(sin(a) * len))
@@ -845,8 +851,105 @@ final class FarmScene: SKScene {
             path.closeSubpath()
             beamShape.path = path
             let snowDim = s.weatherKind == "snow" ? 0.7 : 1.0
-            beamShape.fillColor = SKColor(red: 1, green: 0.95, blue: 0.78, alpha: 0.72)
-            beamShape.alpha = CGFloat(night * on * snowDim)
+            beamShape.fillColor = SKColor(red: 1, green: 0.95, blue: 0.78, alpha: 0.55)
+            beamShape.alpha = CGFloat(night * 0.65 * on * snowDim)
+        }
+        seatFisher(s, H: H, g: g)
+    }
+
+    /// Seated fishing pose (the rod is painted into the sprite), plus the line, bobber and fish shadows.
+    private func seatFisher(_ s: GameSession, H: Double, g: (s: Double, ox: Double, oy: Double, w: Double, h: Double)) {
+        if !fisherBuilt {
+            fisherBuilt = true
+            fisher.zPosition = 30
+            addChild(fisher)
+            fishLine.strokeColor = SKColor(white: 0.97, alpha: 0.9)
+            fishLine.lineWidth = 1.6
+            fishLine.lineCap = .round
+            fishLine.zPosition = 31
+            addChild(fishLine)
+            let upper = SKShapeNode()
+            let up = CGMutablePath()
+            up.addArc(center: .zero, radius: 8, startAngle: 0, endAngle: .pi, clockwise: false)
+            up.closeSubpath()
+            upper.path = up
+            upper.fillColor = SKColor(red: 0.91, green: 0.28, blue: 0.23, alpha: 1)
+            upper.strokeColor = .clear
+            let lower = SKShapeNode()
+            let down = CGMutablePath()
+            down.addArc(center: .zero, radius: 8, startAngle: .pi, endAngle: 0, clockwise: false)
+            down.closeSubpath()
+            lower.path = down
+            lower.fillColor = .white
+            lower.strokeColor = SKColor(white: 0.15, alpha: 0.45)
+            lower.lineWidth = 1
+            bobber.addChild(upper)
+            bobber.addChild(lower)
+            bobber.zPosition = 32
+            addChild(bobber)
+            for _ in 0..<4 {
+                let sh = SKShapeNode(ellipseOf: CGSize(width: 78, height: 16))
+                sh.fillColor = SKColor(red: 0.05, green: 0.23, blue: 0.29, alpha: 0.38)
+                sh.strokeColor = .clear
+                sh.zPosition = 6
+                addChild(sh)
+                fishShadows.append(sh)
+            }
+        }
+        let who = s.state.hero ?? "girl"
+        guard let pack = ArtBook.shared.fishPose(who), !pack.frames.isEmpty else {
+            fisher.isHidden = true
+            return
+        }
+        let phase = s.fish.phase
+        var index = 0
+        if phase == "casting" && s.fish.t < 0.4 { index = 1 }
+        else if phase == "bite" { index = 2 }
+        else if phase == "reeling" || phase == "catch" { index = 3 }
+        let item = pack.frames[min(index, pack.frames.count - 1)]
+        let fr = item.frame
+        fisher.texture = ArtBook.shared.subtexture(file: pack.file, frame: fr)
+        let sc = g.s * 1.32
+        fisher.size = CGSize(width: CGFloat(fr.w * sc), height: CGFloat(fr.h * sc))
+        fisher.anchorPoint = CGPoint(x: CGFloat(fr.ax / fr.w), y: CGFloat((fr.h - fr.ay) / fr.h))
+        let seatX = g.ox + 446 * g.s
+        let seatY = g.oy + 958 * g.s
+        fisher.position = CGPoint(x: CGFloat(seatX), y: CGFloat(H - seatY))
+        fisher.zPosition = 30
+        fisher.isHidden = false
+        let tipX = seatX + (item.tx * fr.w - fr.ax) * sc
+        let tipY = seatY + (item.ty * fr.h - fr.ay) * sc
+        let bobX = g.ox + 548 * g.s
+        let bobY = g.oy + 690 * g.s
+        let lineOut = phase == "waiting" || phase == "bite" || phase == "reeling"
+        fishLine.isHidden = !lineOut
+        bobber.isHidden = !lineOut
+        if lineOut {
+            let sag = phase == "bite" ? 6.0 : 40.0
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: CGFloat(tipX), y: CGFloat(H - tipY)))
+            path.addQuadCurve(
+                to: CGPoint(x: CGFloat(bobX), y: CGFloat(H - (bobY - 6))),
+                control: CGPoint(x: CGFloat((tipX + bobX) / 2), y: CGFloat(H - (max(tipY, bobY) + sag)))
+            )
+            fishLine.path = path
+            bobber.position = CGPoint(x: CGFloat(bobX), y: CGFloat(H - bobY))
+            bobber.setScale(phase == "bite" ? 1.15 : 1)
+        }
+        let t = Date().timeIntervalSinceReferenceDate
+        let L = s.layout
+        let width = L?.W ?? 750
+        let spots: [(Double, Double, Double)] = [(0.22, 0.42, 64), (0.48, 0.55, 52), (0.7, 0.36, 70), (0.58, 0.62, 58)]
+        for (i, sh) in fishShadows.enumerated() {
+            let spot = spots[i % spots.count]
+            let a = t * 0.35 + Double(i) * 1.7
+            sh.isHidden = false
+            sh.position = CGPoint(
+                x: CGFloat(width * spot.0 + cos(a) * 40),
+                y: CGFloat(H - (g.oy + 690 * g.s + spot.1 * 180 + sin(a) * 24))
+            )
+            sh.zRotation = CGFloat(sin(a) * 0.6)
+            sh.alpha = 0.85
         }
     }
 

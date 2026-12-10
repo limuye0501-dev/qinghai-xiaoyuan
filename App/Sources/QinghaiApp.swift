@@ -73,6 +73,7 @@ struct RootView: View {
                 .presentationDetents(sheetFills(kind) ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Cozy.paper)
+                .presentationCornerRadius(28)
         }
         .onChange(of: phase) { _, p in
             if p == .background { session.saveNow() }
@@ -309,41 +310,55 @@ struct OrderBoard: View {
 struct PierChrome: View {
     @ObservedObject var session: GameSession
     var body: some View {
-        VStack {
-            HStack {
-                Button("回院子") { session.leavePier() }
-                    .font(.system(size: 16, weight: .semibold))
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .background(.white.opacity(0.92), in: Capsule())
-                Spacer()
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 118)
+        VStack(spacing: 10) {
+            Text("码头钓鱼")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(Color(red: 0.16, green: 0.27, blue: 0.35).opacity(0.55), in: Capsule())
+                .padding(.top, 62)
             Spacer()
             if let name = session.catchName {
                 Text(name)
-                    .font(.system(size: 20, weight: .bold))
-                    .padding(16)
-                    .background(Color(red: 0.95, green: 0.97, blue: 0.93), in: RoundedRectangle(cornerRadius: 16))
-                    .padding(.bottom, 8)
+                    .font(.system(size: 18, weight: .bold))
+                    .padding(12)
+                    .background(Cozy.paper, in: RoundedRectangle(cornerRadius: 16))
             }
-            Text(session.fish.phase == "bite" ? "咬钩了！快收竿！" : (session.fish.phase == "waiting" ? "浮漂在轻轻晃…" : "抛竿，等等海面"))
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Color.black.opacity(0.38), in: Capsule())
-                .padding(.bottom, 6)
-            Button(session.fish.canReel ? "收竿" : "抛竿") { session.castLine() }
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Color(red: 0.2, green: 0.14, blue: 0.06))
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(Color(red: 0.98, green: 0.86, blue: 0.45), in: Capsule())
-                .padding(.horizontal, 28)
-                .padding(.bottom, 36)
+            if session.fish.phase == "bite" {
+                Text("咬钩了！快收竿！")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(Color(red: 0.84, green: 0.47, blue: 0.12).opacity(0.92), in: Capsule())
+            }
+            WoodButton(title: castTitle, fill: castFill, lip: castLip, font: 20, height: 52) {
+                session.castLine()
+            }
+            .frame(width: 200)
+            Button("回院子") { session.leavePier() }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Color(red: 0.95, green: 0.96, blue: 0.94))
+                .frame(width: 120, height: 40)
+                .background(Color(red: 0.56, green: 0.60, blue: 0.58), in: RoundedRectangle(cornerRadius: 14))
+                .padding(.bottom, 28)
         }
+        .frame(maxWidth: .infinity)
+    }
+    private var castTitle: String {
+        if session.fish.canReel { return "收竿！" }
+        if session.fish.phase == "waiting" { return "收竿" }
+        return "抛竿"
+    }
+    private var castFill: Color {
+        if session.fish.canReel { return Cozy.orange }
+        if session.fish.phase == "waiting" { return Color(red: 0.54, green: 0.71, blue: 0.78) }
+        return Color(red: 0.35, green: 0.63, blue: 0.78)
+    }
+    private var castLip: Color {
+        if session.fish.canReel { return Cozy.orangeLip }
+        return Color(red: 0.18, green: 0.42, blue: 0.54)
     }
 }
 
