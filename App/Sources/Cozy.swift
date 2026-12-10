@@ -70,11 +70,12 @@ struct WoodButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(tr(title))
                 .font(.system(size: max(11, font), weight: .bold))
                 .foregroundStyle(Color(red: 0.22, green: 0.13, blue: 0.05))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(lip, lineWidth: 3))
@@ -95,7 +96,7 @@ struct SheetTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 28, weight: .bold)).foregroundStyle(Cozy.ink)
+                Text(tr(title)).font(.system(size: 28, weight: .bold)).foregroundStyle(Cozy.ink).lineLimit(1).minimumScaleFactor(0.55)
                 Spacer(minLength: 8)
                 Button { session.closeSheet() } label: {
                     Image(systemName: "xmark")
@@ -107,7 +108,7 @@ struct SheetTitle: View {
                 .buttonStyle(.plain)
             }
             if let subtitle {
-                Text(subtitle)
+                Text(tr(subtitle))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Cozy.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)

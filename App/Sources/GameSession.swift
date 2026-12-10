@@ -130,7 +130,7 @@ final class GameSession: ObservableObject {
             state = loaded
             let back = resume(state, wall)
             if back.awayMs > 30_000 && !back.ripened.isEmpty {
-                toast = "欢迎回来！有 \(back.ripened.count) 株作物等你收获"
+                toast = trf("欢迎回来！有 %ld 株作物等你收获", back.ripened.count)
             }
             showSelect = state.hero == nil
         } else {
@@ -307,7 +307,7 @@ final class GameSession: ObservableObject {
             let kind = chooseCine(ctx)
             if kind != "none" { cine.start(kind, i) }
             pushWork(i, "harvest", 1.3)
-            banner = ("\(CROP_BY_ID(res.cropId!)?.name ?? "") +\(res.items ?? 0)", layout?.plots[i].x ?? 0, (layout?.plots[i].y ?? 0) - camY - 80, 2.2)
+            banner = ("\(tr(CROP_BY_ID(res.cropId!)?.name ?? "")) +\(res.items ?? 0)", layout?.plots[i].x ?? 0, (layout?.plots[i].y ?? 0) - camY - 80, 2.2)
             audio.play("harvest")
             audio.play("chime")
             Haptics.play("pop", enabled: settings.haptics)
@@ -453,7 +453,7 @@ final class GameSession: ObservableObject {
                 _ = addFish(state, id, 1)
                 let cm = rollSize(id)
                 _ = recordSize(state, id, cm)
-                catchName = "\(FISH_BY_ID(id)?.name ?? "")  \(String(format: "%.1f", cm)) cm"
+                catchName = "\(tr(FISH_BY_ID(id)?.name ?? ""))  \(String(format: "%.1f", cm)) cm"
                 audio.play("harvest")
                 Haptics.play("fishCatch", enabled: settings.haptics)
                 let kind = chooseCine(CineContext(enabled: settings.closeUp, motion: reduceMotion ? 0.3 : 1, firstOfCrop: true, sinceLastHarvest: 99, busy: false, active: false))
@@ -476,7 +476,7 @@ final class GameSession: ObservableObject {
             _ = addDish(state, id)
             audio.play("plate")
             Haptics.play("cookDone", enabled: settings.haptics)
-            toast = "\(DISH_BY_ID(id)?.name ?? "") 出锅啦"
+            toast = trf("%@ 出锅啦", tr(DISH_BY_ID(id)?.name ?? ""))
             cook = CookSession()
             saves.save(state)
         } else if res.ok {
@@ -556,7 +556,7 @@ final class GameSession: ObservableObject {
                 camY = st.y - (layout?.H ?? 800) * 0.48
                 cine.start("full", i)
                 cine.update(2)
-                banner = ("番茄 +3", layout?.plots[i].x ?? 200, (layout?.plots[i].y ?? 400) - camY - 70, 99)
+                banner = ("\(tr("番茄")) +3", layout?.plots[i].x ?? 200, (layout?.plots[i].y ?? 400) - camY - 70, 99)
             }
         case "fishing":
             mode = "pier"
@@ -592,10 +592,22 @@ final class GameSession: ObservableObject {
             sheet = .orders
         case "shop":
             sheet = .shop
+        case "pantry":
+            sheet = .pantry
+        case "book":
+            sheet = .book
+        case "settings":
+            sheet = .settings
+        case "seeds":
+            sheet = .seeds(8)
+        case "recipes":
+            sheet = .cook
+        case "unlock":
+            sheet = .unlock
         default:
             break
         }
-        showSelect = false
+        showSelect = name == "select"
     }
 
     private func dressField() {

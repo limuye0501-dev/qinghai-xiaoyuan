@@ -36,10 +36,10 @@ struct SeedSheet: View {
                         Button { session.plantCrop(plot, c.id) } label: {
                             HStack(spacing: 10) {
                                 ItemIcon(id: c.id, side: 46)
-                                Text(c.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
+                                Text(tr(c.name)).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                                 Spacer()
                                 if gated {
-                                    Text("完整版").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                    Text(tr("完整版")).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
                                         .padding(.horizontal, 8).padding(.vertical, 4)
                                         .background(Cozy.sea, in: Capsule())
                                 }
@@ -67,7 +67,7 @@ struct PantrySheet: View {
             SheetTitle(title: "仓库", subtitle: "卖掉的东西不会再回来", session: session)
             let keys = session.state.inventory.keys.sorted()
             if keys.isEmpty {
-                Text("仓库还是空的").font(.system(size: 16, weight: .semibold)).foregroundStyle(Cozy.inkSoft).padding(.top, 24)
+                Text(tr("仓库还是空的")).font(.system(size: 16, weight: .semibold)).foregroundStyle(Cozy.inkSoft).padding(.top, 24)
             }
             ScrollView {
                 VStack(spacing: 8) {
@@ -75,16 +75,22 @@ struct PantrySheet: View {
                         HStack(spacing: 10) {
                             ItemIcon(id: id, side: 44)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(itemDef(id)?.name ?? id).font(.system(size: 16, weight: .bold)).lineLimit(1)
+                                Text(tr(itemDef(id)?.name ?? id)).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                                 Text("×\(session.state.inventory[id] ?? 0)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
                             }
                             Spacer()
-                            Button("卖1个") { session.sellItem(id, false) }
+                            Button(tr("卖1个")) { session.sellItem(id, false) }
                                 .font(.system(size: 14, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .layoutPriority(1)
                                 .padding(.horizontal, 10).frame(minHeight: 40)
                                 .background(Cozy.leaf, in: Capsule())
-                            Button("全卖") { session.sellItem(id, true) }
+                            Button(tr("全卖")) { session.sellItem(id, true) }
                                 .font(.system(size: 14, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .layoutPriority(1)
                                 .padding(.horizontal, 10).frame(minHeight: 40)
                                 .background(Cozy.orange, in: Capsule())
                         }
@@ -107,7 +113,7 @@ struct OrdersSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             SheetTitle(title: "村里的订单", subtitle: session.state.orders.list.isEmpty ? "今天的订单都送完啦" : "仓库里备齐了，就能送过去", session: session)
             if session.state.orders.list.isEmpty {
-                Text("过一会儿村里人还会来订，先去种地、钓鱼吧。")
+                Text(tr("过一会儿村里人还会来订，先去种地、钓鱼吧。"))
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
             }
             ScrollView {
@@ -115,7 +121,7 @@ struct OrdersSheet: View {
                     ForEach(session.state.orders.list, id: \.id) { o in
                         orderCard(o)
                     }
-                    Text("送订单比直接卖给收购站多赚一些。")
+                    Text(tr("送订单比直接卖给收购站多赚一些。"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Cozy.inkSoft)
                         .frame(maxWidth: .infinity)
@@ -131,30 +137,31 @@ struct OrdersSheet: View {
     private func orderCard(_ o: Order) -> some View {
         let have = stockOf(session.state, o.cropId)
         let ok = have >= o.qty
-        let name = itemDef(o.cropId)?.name ?? o.cropId
+        let name = tr(itemDef(o.cropId)?.name ?? o.cropId)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
                 VillagerFace(id: o.face ?? "granny", side: 54)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         ItemIcon(id: o.cropId, side: 28)
-                        Text("\(name) ×\(o.qty)").font(.system(size: 17, weight: .bold)).lineLimit(1)
+                        Text("\(name) ×\(o.qty)").font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 4)
                         Text("+\(o.payout)").font(.system(size: 16, weight: .heavy)).foregroundStyle(Cozy.orangeLip)
                     }
-                    Text(o.note.isEmpty ? o.who : "\(o.who)：\(o.note)")
+                    Text(o.note.isEmpty ? tr(o.who) : trf("%1$@：%2$@", tr(o.who), tr(o.note)))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Cozy.inkSoft)
                         .lineLimit(2)
-                    Text("仓库里有 \(have)/\(o.qty)")
+                    Text(trf("仓库里有 %ld/%ld", have, o.qty))
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(ok ? Cozy.leafDark : Cozy.tomato)
                 }
             }
             HStack {
                 Spacer()
-                Button(ok ? "送过去" : "还差\(max(0, o.qty - have))") { session.deliver(o.id) }
+                Button(ok ? tr("送过去") : trf("还差%ld", max(0, o.qty - have))) { session.deliver(o.id) }
                     .font(.system(size: 16, weight: .bold))
+                    .lineLimit(1)
                     .foregroundStyle(ok ? Color(red: 0.16, green: 0.28, blue: 0.12) : Cozy.inkSoft)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
@@ -174,11 +181,12 @@ struct ShopSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center) {
-                Text("院子小店").font(.system(size: 28, weight: .bold))
+                Text(tr("院子小店")).font(.system(size: 28, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
                 Spacer()
                 if !session.ownedFull {
-                    Button("完整版") { session.open(.paywall) }
+                    Button(tr("完整版")) { session.open(.paywall) }
                         .font(.system(size: 14, weight: .bold))
+                        .lineLimit(1)
                         .padding(.horizontal, 12).frame(height: 36)
                         .background(Cozy.orange, in: Capsule())
                 }
@@ -189,17 +197,19 @@ struct ShopSheet: View {
             }
             HStack(spacing: 8) {
                 ItemIcon(id: "tomato", side: 28)
-                Text("收的菜、钓的鱼，在仓库里卖").font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(tr("收的菜、钓的鱼，在仓库里卖")).font(.system(size: 14, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75)
                 Spacer(minLength: 4)
-                Button("去卖东西") { session.open(.pantry) }
+                Button(tr("去卖东西")) { session.open(.pantry) }
                     .font(.system(size: 13, weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 10).frame(height: 36)
                     .background(Cozy.leaf, in: Capsule())
             }
             .padding(8)
             .background(Color(red: 0.96, green: 0.97, blue: 0.93), in: RoundedRectangle(cornerRadius: 14))
             ScrollView {
-                Text("院子摆件 · 买下就自动摆好")
+                Text(tr("院子摆件 · 买下就自动摆好")).lineLimit(2).minimumScaleFactor(0.8)
                     .font(.system(size: 14, weight: .bold)).foregroundStyle(Cozy.inkSoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 LazyVGrid(columns: columns, spacing: 10) {
@@ -207,7 +217,7 @@ struct ShopSheet: View {
                         decorCard(d)
                     }
                 }
-                Text("村里的心愿 · 出钱帮村里办件事")
+                Text(tr("村里的心愿 · 出钱帮村里办件事")).lineLimit(2).minimumScaleFactor(0.8)
                     .font(.system(size: 14, weight: .bold)).foregroundStyle(Cozy.inkSoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 8)
@@ -229,26 +239,26 @@ struct ShopSheet: View {
             ZStack(alignment: .topTrailing) {
                 ItemIcon(id: d.id, side: 72).frame(maxWidth: .infinity).padding(.top, 8)
                 if owned {
-                    Text("已摆好").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                    Text(tr("已摆好")).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 3)
                         .background(Cozy.leafDark, in: Capsule())
                 }
             }
             HStack {
-                Text(d.name).font(.system(size: 15, weight: .bold)).lineLimit(1)
+                Text(tr(d.name)).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 if !owned { Text("\(d.price)").font(.system(size: 14, weight: .heavy)).foregroundStyle(session.state.coins >= d.price ? Cozy.ink : Cozy.tomato) }
             }
-            Text(d.desc).font(.system(size: 12, weight: .semibold)).foregroundStyle(Cozy.inkSoft).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            Text(tr(d.desc)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Cozy.inkSoft).lineLimit(2).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
             if owned {
-                Text("已经摆在院子里").font(.system(size: 12, weight: .bold)).foregroundStyle(Cozy.leafDark).frame(maxWidth: .infinity, minHeight: 36)
+                Text(tr("已经摆在院子里")).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Cozy.leafDark).frame(maxWidth: .infinity, minHeight: 36)
             } else if d.isFull && !session.ownedFull {
-                Button("完整版专享") { session.open(.paywall) }
-                    .font(.system(size: 14, weight: .bold)).frame(maxWidth: .infinity, minHeight: 36)
+                Button(tr("完整版专享")) { session.open(.paywall) }
+                    .font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 36)
                     .background(Cozy.sea, in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(.white)
             } else if !d.isReward {
-                Button(session.state.coins >= d.price ? "买下摆好" : "金币不够") { session.buyDecorItem(d.id) }
-                    .font(.system(size: 14, weight: .bold)).frame(maxWidth: .infinity, minHeight: 36)
+                Button(tr(session.state.coins >= d.price ? "买下摆好" : "金币不够")) { session.buyDecorItem(d.id) }
+                    .font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 36)
                     .background(session.state.coins >= d.price ? Cozy.orange : Color(red: 0.69, green: 0.73, blue: 0.71), in: RoundedRectangle(cornerRadius: 12))
                     .disabled(session.state.coins < d.price)
             }
@@ -263,12 +273,12 @@ struct ShopSheet: View {
         return HStack(spacing: 10) {
             ItemIcon(id: p.icon, side: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
-                Text(p.desc).font(.system(size: 12, weight: .semibold)).foregroundStyle(Cozy.inkSoft).lineLimit(2)
+                Text(tr(p.name)).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(tr(p.desc)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Cozy.inkSoft).lineLimit(3).minimumScaleFactor(0.8)
             }
             Spacer()
             if done {
-                Text("已经办好").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                Text(tr("已经办好")).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(.white)
                     .padding(.horizontal, 8).frame(height: 32).background(Cozy.leafDark, in: Capsule())
             } else {
                 Button("\(p.price)") { session.fund(p.id) }
@@ -297,13 +307,13 @@ struct PaywallSheet: View {
     private var paywallBody: some View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("完整版").font(.system(size: 28, weight: .bold))
+                Text(tr("完整版")).font(.system(size: 28, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
                 Spacer(minLength: 8)
-                Text(session.ownedFull ? "已解锁，谢谢支持" : "让小院再大一点、再热闹一点")
+                Text(tr(session.ownedFull ? "已解锁，谢谢支持" : "让小院再大一点、再热闹一点"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(session.ownedFull ? Cozy.leafDark : Cozy.inkSoft)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
                 Button { session.closeSheet() } label: {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Cozy.inkSoft)
                         .frame(width: 32, height: 32).background(Color.white.opacity(0.8), in: Circle())
@@ -311,27 +321,34 @@ struct PaywallSheet: View {
             }
             previewGrid
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text("村里人的故事继续到 5 颗心，学会 5 道家传菜 · 小院扩到 17 块地")
+            Text(tr("村里人的故事继续到 5 颗心，学会 5 道家传菜 · 小院扩到 17 块地"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Cozy.inkSoft)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             if !session.ownedFull {
-                Text("一次购买，永久拥有 · 没有广告 · 没有体力")
+                Text(tr("一次购买，永久拥有 · 没有广告 · 没有体力"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Cozy.inkSoft)
-                WoodButton(title: store.buying ? "处理中…" : "解锁完整版  \(store.priceText)", font: 18, height: 54) {
+                WoodButton(title: store.buying ? tr("处理中…") : trf("解锁完整版  %@", store.priceText), font: 18, height: 54) {
                     Task { await store.buy() }
                 }
                 .disabled(store.buying)
                 Button { Task { await store.restore() } } label: {
-                    Text("恢复购买")
+                    Text(tr("恢复购买"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Cozy.inkSoft)
                         .underline()
                 }
                 .buttonStyle(.plain)
                 .frame(minHeight: 28)
+                if let m = store.message {
+                    Text(tr(m))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Cozy.inkSoft)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -366,15 +383,16 @@ struct PaywallSheet: View {
                 tileArt(id)
             }
             .frame(maxHeight: .infinity)
-            Text(name)
+            Text(tr(name))
                 .font(.system(size: 11, weight: .bold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.5)
             if !tag.isEmpty {
-                Text(tag)
+                Text(tr(tag))
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
                     .background(Cozy.tag(tag), in: Capsule())
@@ -417,10 +435,11 @@ struct BookSheet: View {
                     ForEach(bookIds, id: \.self) { id in
                         VStack(spacing: 4) {
                             ItemIcon(id: id, side: 48)
-                            Text(itemDef(id)?.name ?? id)
+                            Text(tr(itemDef(id)?.name ?? id))
                                 .font(.system(size: 12, weight: .bold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                                .minimumScaleFactor(0.6)
                         }
                         .padding(6)
                         .frame(maxWidth: .infinity, minHeight: 84)
@@ -444,13 +463,13 @@ struct SettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SheetTitle(title: "设置", subtitle: "声音和收获时的镜头", session: session)
-            Text("环境与音乐").font(.system(size: 15, weight: .bold))
+            Text(tr("环境与音乐")).font(.system(size: 15, weight: .bold))
             Slider(value: Binding(get: { session.settings.volume }, set: { session.settings.set("volume", $0); session.revision += 1 }), in: 0...1)
                 .tint(Cozy.leafDark)
-            Toggle("音效", isOn: bind("sound", session.settings.sound)).font(.system(size: 16, weight: .semibold))
-            Toggle("触感", isOn: bind("haptics", session.settings.haptics)).font(.system(size: 16, weight: .semibold))
-            Toggle("收获特写", isOn: bind("closeUp", session.settings.closeUp)).font(.system(size: 16, weight: .semibold))
-            Text("收成时镜头会轻轻拉近").font(.system(size: 13, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
+            Toggle(tr("音效"), isOn: bind("sound", session.settings.sound)).font(.system(size: 16, weight: .semibold))
+            Toggle(tr("触感"), isOn: bind("haptics", session.settings.haptics)).font(.system(size: 16, weight: .semibold))
+            Toggle(tr("收获特写"), isOn: bind("closeUp", session.settings.closeUp)).font(.system(size: 16, weight: .semibold))
+            Text(tr("收成时镜头会轻轻拉近")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
             Spacer()
         }
         .padding(16)
@@ -486,7 +505,7 @@ struct CookSheet: View {
         return HStack(spacing: 10) {
             ItemIcon(id: d.id, side: 56)
             VStack(alignment: .leading, spacing: 4) {
-                Text(d.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
+                Text(tr(d.name)).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65)
                 HStack(spacing: 4) {
                     ForEach(d.ingredients.keys.sorted(), id: \.self) { iid in
                         let need = d.ingredients[iid] ?? 0
@@ -503,12 +522,14 @@ struct CookSheet: View {
             }
             Spacer(minLength: 4)
             if d.isFull && !session.ownedFull {
-                Button("完整版") { session.open(.paywall) }
+                Button(tr("完整版")) { session.open(.paywall) }
                     .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                    .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
                     .frame(width: 72, height: 40).background(Cozy.sea, in: RoundedRectangle(cornerRadius: 12))
             } else {
-                Button(ok ? "开始做" : "缺食材") { session.startCook(d.id) }
+                Button(tr(ok ? "开始做" : "缺食材")) { session.startCook(d.id) }
                     .font(.system(size: 14, weight: .bold))
+                    .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
                     .frame(width: 76, height: 40)
                     .background(ok ? Cozy.orange : Color(red: 0.69, green: 0.73, blue: 0.71), in: RoundedRectangle(cornerRadius: 12))
                     .disabled(!ok)
@@ -527,8 +548,10 @@ struct UnlockSheet: View {
         let gated = nextUnlockRow(session.state).contains { plotGated(session.state, $0) }
         return VStack(alignment: .leading, spacing: 12) {
             SheetTitle(title: "开垦新的一排地", subtitle: "清掉杂草，田里多出一整排。", session: session)
-            Text(gated ? "靠近屋子的五块地在完整版里" : "\(cost) 金币")
-                .font(.system(size: 28, weight: .bold))
+            Text(gated ? tr("靠近屋子的五块地在完整版里") : trf("%ld 金币", cost))
+                .font(.system(size: gated ? 22 : 28, weight: .bold))
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
             WoodButton(title: gated ? "看看完整版" : "开垦", fill: gated ? Cozy.sea : Cozy.orange, lip: gated ? Color(red: 0.14, green: 0.32, blue: 0.37) : Cozy.orangeLip) {
                 if gated { session.open(.paywall) } else { session.confirmUnlock() }
             }
@@ -578,13 +601,15 @@ struct KitchenView: View {
         VStack {
             HStack {
                 Button { leave() } label: {
-                    Text("回院子").font(.system(size: 15, weight: .bold))
+                    Text(tr("回院子")).font(.system(size: 15, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 12).frame(height: 36)
                         .background(Color.white.opacity(0.92), in: Capsule())
                 }.buttonStyle(.plain)
                 Spacer()
-                Text(name)
+                Text(tr(name))
                     .font(.system(size: 18, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
                     .foregroundStyle(Color(red: 1, green: 0.96, blue: 0.88))
                     .padding(.horizontal, 16).frame(height: 40)
                     .background(Color(red: 0.36, green: 0.24, blue: 0.12).opacity(0.88), in: Capsule())
@@ -637,16 +662,16 @@ struct KitchenView: View {
     private func panel(geo: CGSize) -> some View {
         let steps = COOK_STEPS
         let step = min(session.cook.step, max(0, steps.count - 1))
-        let label = session.cook.done ? "做好啦" : "正在\(steps[step].label)…"
+        let label = tr(session.cook.done ? "做好啦" : "正在\(steps[step].label)…")
         let dish = session.cook.recipeId.flatMap { DISH_BY_ID($0) }
         return VStack(spacing: 8) {
-            Text(label).font(.system(size: 18, weight: .bold))
+            Text(label).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
             if let dish, session.cook.step >= 2 || session.cook.done {
                 HStack(spacing: 6) {
                     ForEach(dish.ingredients.keys.sorted(), id: \.self) { id in
                         ItemIcon(id: id, side: 22)
                     }
-                    Text(session.cook.done ? "能卖 \(dish.sell) 金币" : dish.name)
+                    Text(session.cook.done ? trf("能卖 %ld 金币", dish.sell) : tr(dish.name))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Cozy.inkSoft)
                 }
@@ -657,7 +682,7 @@ struct KitchenView: View {
                         Circle()
                             .fill(i <= step || session.cook.done ? Cozy.orange : Color(red: 0.77, green: 0.82, blue: 0.75))
                             .frame(width: 16, height: 16)
-                        Text(s.label).font(.system(size: 13, weight: .semibold))
+                        Text(tr(s.label)).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                             .foregroundStyle(i == step && !session.cook.done ? Cozy.ink : Cozy.inkSoft)
                     }
                     .frame(maxWidth: .infinity)
@@ -665,7 +690,7 @@ struct KitchenView: View {
             }
             ProgressView(value: session.cook.done ? 1 : session.cook.progress)
                 .tint(Cozy.leaf)
-            let title = session.cook.done ? "放入仓库" : (session.cook.canAdvance ? steps[step].cta : steps[step].label + "中")
+            let title = session.cook.done ? "放入仓库" : (session.cook.canAdvance ? steps[step].cta : tr(steps[step].label + "中"))
             WoodButton(title: title, fill: session.cook.done ? Cozy.leaf : (session.cook.canAdvance ? Cozy.orange : Color(red: 0.79, green: 0.73, blue: 0.63)), font: 18, height: 52) {
                 if session.cook.done { leave() } else { session.cookAdvance() }
             }
