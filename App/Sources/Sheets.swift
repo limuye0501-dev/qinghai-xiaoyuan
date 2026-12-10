@@ -541,12 +541,12 @@ struct KitchenView: View {
                 if let dish = session.cook.recipeId.flatMap({ DISH_BY_ID($0) }) {
                     namePlaque(dish.name, geo: geo.size)
                     if session.cook.step >= 2 || session.cook.done {
-                        plated(dish, geo: geo)
+                        plated(dish, geo: geo.size)
                     } else {
-                        board(dish, geo: geo)
+                        board(dish, geo: geo.size)
                     }
                 }
-                panel(geo: geo)
+                panel(geo: geo.size)
             }
             .background(Color(red: 0.91, green: 0.84, blue: 0.71))
         }
