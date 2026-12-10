@@ -1,0 +1,131 @@
+name: iOS CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  logic-tests:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Swift test (QinghaiCore)
+        working-directory: Packages/QinghaiCore
+        run: swift test
+
+  build-simulator:
+    runs-on: macos-latest
+    needs: logic-tests
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Qinghai.xcodeproj \
+            -scheme Qinghai \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
+      - name: Screenshots and playthrough
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          python3 << 'PY'
+          import json, subprocess
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          devices = json.loads(raw)["devices"]
+          rows = []
+          for runtime, devs in devices.items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      rows.append(d)
+          def pick(pred):
+              found = [d for d in rows if pred(d["name"])]
+              return found[-1]["udid"] if found else None
+          pro = pick(lambda n: "Pro Max" in n)
+          six_five = pick(lambda n: n in ("iPhone 11 Pro Max", "iPhone XS Max", "iPhone 8 Plus")) or pick(lambda n: "Plus" in n and "Pro" not in n)
+          open("/tmp/sims.txt","w").write(f"{pro or ''}\n{six_five or ''}\n")
+          print("6.9", pro, "6.5", six_five)
+          if not pro:
+              raise SystemExit("no Pro Max simulator")
+          PY
+          PRO=$(sed -n '1p' /tmp/sims.txt)
+          SIX=$(sed -n '2p' /tmp/sims.txt)
+          APP=$(find build/Build/Products -name "Qinghai.app" -path "*iphonesimulator*" | head -1)
+          echo "APP=$APP"
+          boot() {
+            xcrun simctl boot "$1" || true
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl install "$1" "$APP"
+            xcrun simctl status_bar "$1" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          }
+          shot() {
+            UDID=$1; DIR=$2; NAME=$3; shift 3
+            mkdir -p "$DIR"
+            xcrun simctl terminate "$UDID" com.limuye.qinghaixiaoyuan || true
+            xcrun simctl launch "$UDID" com.limuye.qinghaixiaoyuan -demo "$@" -AppleLanguages "(zh-Hans)"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "$DIR/$NAME.png"
+          }
+          capture() {
+            UDID=$1; DIR=$2
+            boot "$UDID"
+            shot "$UDID" "$DIR" garden -shot garden -hour 11 -weather clear
+            shot "$UDID" "$DIR" night -shot night
+            shot "$UDID" "$DIR" rain -shot rain
+            shot "$UDID" "$DIR" snow -shot snow
+            shot "$UDID" "$DIR" closeup -shot closeup
+            shot "$UDID" "$DIR" fishing -shot fishing
+            shot "$UDID" "$DIR" cook -shot cook
+            shot "$UDID" "$DIR" paywall -shot paywall
+            shot "$UDID" "$DIR" orders -shot orders
+            shot "$UDID" "$DIR" shop -shot shop
+          }
+          capture "$PRO" screenshots-6.9
+          if [ -n "$SIX" ]; then capture "$SIX" screenshots-6.5; else echo "no 6.5-inch device, skipped"; mkdir -p screenshots-6.5; fi
+          mkdir -p video
+          xcrun simctl terminate "$PRO" com.limuye.qinghaixiaoyuan || true
+          xcrun simctl launch "$PRO" com.limuye.qinghaixiaoyuan -demo -tour -AppleLanguages "(zh-Hans)"
+          sleep 2
+          xcrun simctl io "$PRO" recordVideo --codec=h264 --force video/playthrough.mov &
+          REC=$!
+          sleep 70
+          kill -INT $REC || true
+          wait $REC || true
+          ls -la screenshots-6.9 screenshots-6.5 video || true
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p crashes
+          find ~/Library/Logs/DiagnosticReports -name "*Qinghai*" -o -name "*qinghai*" 2>/dev/null | head -5 | while read -r f; do cp "$f" crashes/ || true; done
+          ls -la crashes || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-6.9
+          path: screenshots-6.9/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-6.5
+          path: screenshots-6.5/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playthrough
+          path: video/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash-reports
+          path: crashes/
