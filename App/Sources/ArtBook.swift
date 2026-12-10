@@ -84,6 +84,74 @@ final class ArtBook {
     func catFrames() -> (file: String, frames: [SpriteFrame])? { frames(at: ["main", "chars", "cat"]) }
 
     func buttonFrames() -> (file: String, frames: [SpriteFrame])? { frames(at: ["main", "ui", "buttons"]) }
+
+    func iconImage(_ id: String) -> UIImage? {
+        if let cached = iconCache[id] { return cached }
+        if let image = produceIcon(id) ?? sheetIcon(id) {
+            iconCache[id] = image
+            return image
+        }
+        return nil
+    }
+
+    func villagerImage(_ id: String) -> UIImage? {
+        guard let book = atlas["r13"] as? [String: Any],
+              let sheet = book["villagers"] as? [String: Any],
+              let ids = sheet["ids"] as? [String],
+              let i = ids.firstIndex(of: id),
+              let frames = sheet["frames"] as? [[String: Any]],
+              i < frames.count,
+              let file = sheet["file"] as? String,
+              let base = uiImage(file: file) else { return nil }
+        return crop(base, frame(frames[i]))
+    }
+
+    func tuftFrames() -> (file: String, frames: [SpriteFrame])? {
+        guard let main = atlas["main"] as? [String: Any],
+              let field = main["field"] as? [String: Any],
+              let tufts = field["tufts"] as? [String: Any],
+              let file = tufts["file"] as? String,
+              let arr = tufts["frames"] as? [[String: Any]] else { return nil }
+        return (file, arr.map { frame($0) })
+    }
+
+    private var iconCache: [String: UIImage] = [:]
+
+    private func produceIcon(_ id: String) -> UIImage? {
+        guard let main = atlas["main"] as? [String: Any],
+              let field = main["field"] as? [String: Any],
+              let produce = field["produce"] as? [String: Any],
+              let frames = produce["frames"] as? [String: Any],
+              let raw = frames[id] as? [String: Any],
+              let file = produce["file"] as? String,
+              let base = uiImage(file: file) else { return nil }
+        return crop(base, frame(raw))
+    }
+
+    private func sheetIcon(_ id: String) -> UIImage? {
+        let sheets = [
+            ("r11", "fish"), ("r11", "dishes"), ("r11", "decor"),
+            ("r12", "fullItems"), ("r13", "items"), ("r13", "full"),
+            ("igs4", "items"), ("igs4", "dishes")
+        ]
+        for (bookName, sheetName) in sheets {
+            guard let book = atlas[bookName] as? [String: Any],
+                  let sheet = book[sheetName] as? [String: Any],
+                  let ids = sheet["ids"] as? [String],
+                  let i = ids.firstIndex(of: id),
+                  let frames = sheet["frames"] as? [[String: Any]],
+                  i < frames.count,
+                  let file = sheet["file"] as? String,
+                  let base = uiImage(file: file) else { continue }
+            return crop(base, frame(frames[i]))
+        }
+        return nil
+    }
+
+    private func frame(_ f: [String: Any]) -> SpriteFrame {
+        SpriteFrame(x: f["x"] as? Double ?? 0, y: f["y"] as? Double ?? 0, w: f["w"] as? Double ?? 1, h: f["h"] as? Double ?? 1,
+                    ax: f["ax"] as? Double ?? 0, ay: f["ay"] as? Double ?? 0, name: f["name"] as? String)
+    }
 }
 
 func bundleAudio(_ name: String, _ ext: String) -> URL? {

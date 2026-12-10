@@ -238,6 +238,7 @@ final class GameSession: ObservableObject {
         audio.volume = settings.volume
         audio.soundOn = settings.sound
         audio.mix(nightK: day.night, weather: wx)
+        if shot != "cook", cook.active { cook.update(dt) }
         if tour { advanceTour(dt) }
         refreshBoardFade()
         if Int(tourT * 8) != Int((tourT - dt) * 8) { revision += 1 }
@@ -362,7 +363,13 @@ final class GameSession: ObservableObject {
 
     func open(_ s: SheetKind) {
         audio.startIfNeeded()
-        if s == .cook { mode = "kitchen" }
+        if s == .cook && cook.active {
+            mode = "kitchen"
+            sheet = nil
+            toast = nil
+            bump()
+            return
+        }
         sheet = s
         toast = nil
         Haptics.play("open", enabled: settings.haptics)
@@ -490,7 +497,7 @@ final class GameSession: ObservableObject {
         cook = CookSession()
         _ = cook.start(id, reduceMotion ? 0.3 : 1)
         mode = "kitchen"
-        sheet = .cook
+        sheet = nil
         audio.play("chop")
         bump()
     }
@@ -571,9 +578,13 @@ final class GameSession: ObservableObject {
             fish.fishId = "moonfish"
         case "cook":
             mode = "kitchen"
-            sheet = .cook
-            cook.start("tomato_stir", 1)
-            cook.update(0.5)
+            sheet = nil
+            _ = cook.start("tomato_stir", 1)
+            cook.update(30)
+            _ = cook.advance(1)
+            cook.update(30)
+            _ = cook.advance(1)
+            cook.t = cook.dur * 0.78
         case "paywall":
             sheet = .paywall
             state.ent = Entitlement(full: false)

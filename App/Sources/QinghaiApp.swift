@@ -35,7 +35,7 @@ struct RootView: View {
                     .ignoresSafeArea()
                 if session.showSelect {
                     CharacterSelect { session.choose($0) }
-                } else if session.mode == "kitchen" || session.sheet == .cook {
+                } else if session.mode == "kitchen" {
                     KitchenView(session: session)
                 } else {
                     HudOverlay(session: session, top: top, bottom: bot, size: geo.size)
@@ -72,6 +72,7 @@ struct RootView: View {
             SheetHost(kind: kind, session: session)
                 .presentationDetents(sheetFills(kind) ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
+                .presentationBackground(Cozy.paper)
         }
         .onChange(of: phase) { _, p in
             if p == .background { session.saveNow() }
@@ -119,7 +120,8 @@ struct CharacterSelect: View {
         Button { pick(id) } label: {
             VStack(spacing: 8) {
                 portrait(id)
-                Text(name).font(.system(size: 20, weight: .semibold))
+                Text(name).font(.system(size: 22, weight: .bold))
+                Text(id == "girl" ? "女孩" : "男孩").font(.system(size: 14, weight: .semibold)).foregroundStyle(Cozy.inkSoft)
             }
             .frame(width: 140, height: 210)
             .background(Color(red: 0.95, green: 0.97, blue: 0.93), in: RoundedRectangle(cornerRadius: 22))
@@ -252,54 +254,56 @@ struct OrderBoard: View {
         let rect = L?.board ?? CGRect(x: 40, y: 180, width: 150, height: 172)
         let orders = session.state.orders.list
         Button { session.open(.orders) } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 Text("订单")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Color(red: 0.95, green: 0.94, blue: 0.89))
-                Rectangle().fill(Color.white.opacity(0.35)).frame(width: 48, height: 1)
+                Rectangle().fill(Color.white.opacity(0.45)).frame(width: 40, height: 1)
                 if orders.isEmpty {
                     Text("今日已清")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.75))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.8))
                         .padding(.top, 8)
                 } else {
                     ForEach(Array(orders.prefix(2).enumerated()), id: \.element.id) { _, o in
-                        HStack(spacing: 3) {
-                            Text(itemName(o.cropId))
-                                .font(.system(size: 11, weight: .semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.55)
+                        HStack(spacing: 2) {
+                            ItemIcon(id: o.cropId, side: 26)
                             Text("×\(o.qty)")
-                                .font(.system(size: 12, weight: .bold))
-                                .layoutPriority(1)
+                                .font(.system(size: 15, weight: .heavy))
+                                .foregroundStyle(Color(red: 0.95, green: 0.94, blue: 0.89))
                             if stockOf(session.state, o.cropId) >= o.qty {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(Color(red: 1, green: 0.83, blue: 0.42))
-                                    .font(.system(size: 12))
+                                    .font(.system(size: 13))
                             }
                         }
-                        .foregroundStyle(Color(red: 0.95, green: 0.94, blue: 0.89))
                     }
                     if orders.count > 2 {
                         Text("+\(orders.count - 2)")
-                            .font(.system(size: 12, weight: .heavy))
+                            .font(.system(size: 13, weight: .heavy))
                             .foregroundStyle(Color(red: 0.23, green: 0.36, blue: 0.28))
-                            .frame(width: 28, height: 28)
+                            .frame(width: 26, height: 26)
                             .background(Color(red: 0.95, green: 0.94, blue: 0.89), in: Circle())
                     }
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
             .frame(width: rect.width * s, height: rect.height * s)
-            .background(Color(red: 0.23, green: 0.36, blue: 0.28), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(red: 0.54, green: 0.33, blue: 0.15), lineWidth: 5))
+            .background(Color(red: 0.23, green: 0.36, blue: 0.28), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(red: 0.54, green: 0.33, blue: 0.15), lineWidth: 5))
+            .background(alignment: .bottom) {
+                HStack(spacing: rect.width * s * 0.45) {
+                    RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.42, green: 0.26, blue: 0.14)).frame(width: 8, height: 22)
+                    RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.42, green: 0.26, blue: 0.14)).frame(width: 8, height: 22)
+                }
+                .offset(y: 16)
+            }
         }
         .buttonStyle(.plain)
         .position(x: rect.midX * s, y: rect.midY * s)
         .opacity(session.hudAlpha)
     }
-    private func itemName(_ id: String) -> String { itemDef(id)?.name ?? id }
 }
 
 struct PierChrome: View {

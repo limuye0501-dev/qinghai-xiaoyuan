@@ -15,7 +15,9 @@ final class FarmScene: SKScene {
     private let wetSprite = SKSpriteNode()
     private let snowBlanket = SKSpriteNode(color: SKColor(red: 0.93, green: 0.95, blue: 0.98, alpha: 1), size: .zero)
     private let soilMaskSprite = SKSpriteNode()
+    private let fringeRoot = SKNode()
     private var soilMaskKey = ""
+    private var fringeKey = ""
     private var furrowNode = SKShapeNode()
     private var flyerNodes: [SKSpriteNode] = []
     private let birdNode = SKShapeNode(ellipseOf: CGSize(width: 28, height: 16))
@@ -49,6 +51,8 @@ final class FarmScene: SKScene {
         stage.addChild(scroll)
         scroll.zPosition = 12
         scroll.addChild(soilCrop)
+        scroll.addChild(fringeRoot)
+        fringeRoot.zPosition = 9
         soilCrop.addChild(soilSprite)
         soilCrop.addChild(wetSprite)
         soilCrop.addChild(snowBlanket)
@@ -239,7 +243,7 @@ final class FarmScene: SKScene {
             let image = renderer.image { ctx in
                 let c = ctx.cgContext
                 c.setFillColor(UIColor.white.cgColor)
-                c.setShadow(offset: .zero, blur: 28, color: UIColor.white.cgColor)
+                c.setShadow(offset: .zero, blur: 46, color: UIColor.white.cgColor)
                 for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
                     let pts = [g.tl, g.tr, g.br, g.bl]
                     let cx = pts.reduce(0.0) { $0 + Double($1.x) } / 4
@@ -248,8 +252,9 @@ final class FarmScene: SKScene {
                     for (k, p) in pts.enumerated() {
                         let px = Double(p.x)
                         let py = Double(p.y)
-                        let ox = px + (px - cx) * 0.06
-                        let oy = py + (py - cy) * 0.06
+                        let wobble = sin(px * 0.045 + py * 0.03) * 16
+                        let ox = px + (px - cx) * 0.12 + wobble
+                        let oy = py + (py - cy) * 0.08 + sin(px * 0.02) * 8
                         let q = CGPoint(x: CGFloat(ox * scale), y: CGFloat(oy * scale))
                         if k == 0 { c.move(to: q) } else { c.addLine(to: q) }
                     }
@@ -262,6 +267,57 @@ final class FarmScene: SKScene {
         soilMaskSprite.size = CGSize(width: CGFloat(w), height: CGFloat(h))
         soilMaskSprite.position = CGPoint(x: CGFloat(w / 2), y: CGFloat(H - h / 2))
         soilCrop.maskNode = soilMaskSprite
+    }
+
+    /// Grass tufts along every dug edge that meets meadow, so the field isn't a hard rectangle.
+    private func placeFringe(_ s: GameSession, L: YardLayout, H: Double) {
+        let key = soilMaskKey
+        if key == fringeKey, fringeRoot.children.count > 0 { return }
+        fringeKey = key
+        fringeRoot.removeAllChildren()
+        guard let pack = ArtBook.shared.tuftFrames(), let img = ArtBook.shared.uiImage(file: pack.file), !pack.frames.isEmpty else { return }
+        let textures = pack.frames.map { SKTexture(image: crop(img, $0)) }
+        var at: [String: Int] = [:]
+        for (i, g) in L.plots.enumerated() { at["\(g.row),\(g.col)"] = i }
+        func open(_ r: Int, _ c: Int) -> Bool {
+            guard let i = at["\(r),\(c)"], i < s.state.plots.count else { return false }
+            return s.state.plots[i].unlocked
+        }
+        var n = 0
+        for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
+            let sides: [((CGPoint, CGPoint), Int, Int)] = [
+                ((g.tl, g.tr), g.row - 1, g.col),
+                ((g.bl, g.br), g.row + 1, g.col),
+                ((g.tl, g.bl), g.row, g.col - 1),
+                ((g.tr, g.br), g.row, g.col + 1)
+            ]
+            for (edge, nr, nc) in sides where !open(nr, nc) {
+                let ax = Double(edge.0.x), ay = Double(edge.0.y)
+                let bx = Double(edge.1.x), by = Double(edge.1.y)
+                let len = max(1, hypot(bx - ax, by - ay))
+                var dist = 10.0
+                while dist < len - 8 {
+                    let u = dist / len
+                    let x = ax + (bx - ax) * u
+                    let y = ay + (by - ay) * u
+                    let ix = g.x - x, iy = g.y - y
+                    let mag = max(1, hypot(ix, iy))
+                    let px = x + ix / mag * 8
+                    let py = y + iy / mag * 4
+                    let fi = n % pack.frames.count
+                    let fr = pack.frames[fi]
+                    let sp = SKSpriteNode(texture: textures[fi])
+                    let sc = 0.38 + Double(n % 3) * 0.06
+                    sp.size = CGSize(width: CGFloat(fr.w * sc), height: CGFloat(fr.h * sc))
+                    sp.anchorPoint = CGPoint(x: CGFloat(fr.ax / max(fr.w, 1)), y: CGFloat((fr.h - fr.ay) / max(fr.h, 1)))
+                    sp.position = CGPoint(x: CGFloat(px), y: CGFloat(H - py))
+                    sp.zPosition = 9
+                    fringeRoot.addChild(sp)
+                    n += 1
+                    dist += 18
+                }
+            }
+        }
     }
 
     private func drawSoil(_ s: GameSession, H: Double) {
@@ -288,16 +344,16 @@ final class FarmScene: SKScene {
             soilSprite.color = SKColor(red: 0.42, green: 0.34, blue: 0.28, alpha: 1)
             soilSprite.colorBlendFactor = 0.4
         } else {
-            soilSprite.color = SKColor(red: 0.78, green: 0.55, blue: 0.32, alpha: 1)
-            soilSprite.colorBlendFactor = 0.38
+            soilSprite.color = SKColor(red: 0.86, green: 0.64, blue: 0.40, alpha: 1)
+            soilSprite.colorBlendFactor = 0.5
         }
         let fieldSize = CGSize(width: CGFloat(L.W), height: CGFloat(max(L.fieldBot, 1)))
         for sp in [soilSprite, wetSprite, snowBlanket] {
             sp.size = fieldSize
             sp.position = CGPoint(x: CGFloat(L.W / 2), y: CGFloat(H - L.fieldBot / 2))
         }
-        wetSprite.alpha = open == 0 ? 0 : CGFloat(0.16 + 0.2 * Double(watered) / Double(open))
-        if s.weatherKind == "rain" { wetSprite.alpha = max(wetSprite.alpha, 0.34) }
+        wetSprite.alpha = open == 0 ? 0 : CGFloat(0.08 + 0.12 * Double(watered) / Double(open))
+        if s.weatherKind == "rain" { wetSprite.alpha = max(wetSprite.alpha, 0.22) }
         snowBlanket.alpha = 0.72
         // Four long furrows per unlocked row, the way the prototype traces the tilled field.
         for r in rows {
@@ -319,8 +375,9 @@ final class FarmScene: SKScene {
         }
         furrowNode.path = furrows
         furrowNode.isHidden = open == 0 || snow
-        furrowNode.strokeColor = SKColor(red: 0.55, green: 0.36, blue: 0.18, alpha: 0.7)
-        furrowNode.lineWidth = 2.6
+        furrowNode.strokeColor = SKColor(red: 0.62, green: 0.45, blue: 0.26, alpha: 0.55)
+        furrowNode.lineWidth = 3.4
+        placeFringe(s, L: L, H: H)
         // A few stable clods so empty earth isn't a flat slab.
         soilNode.removeAllChildren()
         if !snow {
