@@ -82,13 +82,35 @@ App Store 要求一条支持 URL。应用本身没有服务器。
 
 提交时在 App Store Connect 的「支持 URL」填这个页面的地址。没有现成网站的话，先建一个只含以上四段的公开页面即可。
 
+## 截图
+
+已提交两套模拟器原图，不要再缩放：
+
+- `appstore/screenshots/6.9/` — iPhone 17 Pro Max，1320×2868（6.9 英寸）
+- `appstore/screenshots/6.5/` — iPhone 11 Pro Max，1242×2688（6.5 英寸）
+
+每套 11 张，文件名即画面：`garden` 白天院子、`night` 晴海祭灯笼、`rain` 雨、`snow` 雪、`closeup` 收获特写、`fishing` 码头、`pier-night` 灯塔夜航、`cook` 灶台、`paywall` 完整版、`orders` 订单、`shop` 小店。
+
+上传时 6.9 英寸用 6.9 目录，6.5 英寸用 6.5 目录。不要把 6.9 的图塞进 6.5 的槽位。
+
 ## 审核备注
 
 晴海小院是离线的单机治愈小游戏，没有登录。  
-首次打开会选择小芽或小河。点空地播种，点缺水的苗浇水，成熟后再点一次收获。金币在「小店 → 去仓库卖掉」里获得。订单木牌在画面上方。钓鱼、灶台、小店在底部四个按钮。
+首次打开会选择小芽或小河。点空地播种，点缺水的苗浇水，成熟后再点一次收获。收获时画面会推近，番茄旁边会出现「番茄 +3」，不挡人，也不挡订单木牌。金币在「小店 → 去仓库卖掉」里获得。订单木牌在画面左上方，人走到木牌下面时木牌会变淡。钓鱼、灶台、小店在底部四个按钮。到码头后点「回院子」回来。
 
-完整版是唯一内购（非消耗型）。付费墙里有「恢复购买」。审核时可使用沙盒账号购买；本地 StoreKit 配置文件是 `App/Qinghai.storekit`。
+完整版是唯一内购（非消耗型，商品 ID `com.limuye.qinghaixiaoyuan.fullunlock`）。付费墙是 5 列 4 行的预览，下面有「解锁完整版」和「恢复购买」。审核时可使用沙盒账号购买；本地 StoreKit 配置文件是 `App/Qinghai.storekit`，价格显示取 `Product.displayPrice`。
 
-应用不收集数据、不追踪、不含广告。竖屏 iPhone。
+应用不收集数据、不追踪、不含广告，也没有账号。竖屏 iPhone，界面简体中文。支持 URL 用上面那一页。
 
-演示参数（模拟器）：`-demo -shot garden|night|rain|snow|closeup|fishing|cook|paywall|orders|shop`，以及 `-demo -tour` 自动走一遍种植到夜雨雪。
+演示参数（模拟器）：`-demo -shot garden|night|rain|snow|closeup|fishing|pier-night|cook|paywall|orders|shop`，以及 `-demo -tour` 自动走一遍种植、收获、钓鱼、做饭和夜晚。
+
+## 提交前要由账号持有人完成的事
+
+CI 不会上传到 App Store Connect。账号持有人需要：
+
+1. 在仓库 Secrets 里放上 `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_P8`（App Store Connect API 密钥，.p8 全文）。缺任何一个，`testflight.yml` 会直接失败并写明缺哪一项。
+2. 在 App Store Connect 创建 App：Bundle ID `com.limuye.qinghaixiaoyuan`，名称「晴海小院」，SKU 自定。Team `D53V28KTGW`。
+3. 创建非消耗型内购，商品 ID 必须是 `com.limuye.qinghaixiaoyuan.fullunlock`，显示名称「完整版」，定价 ¥18（或你要的档位）。客户端只显示商店返回的价格。
+4. 把本文的名称、副标题、关键词、描述、推广文本、隐私答复和年龄分级填进 App Store Connect。支持 URL 填你公开的那一页。
+5. 上传 `appstore/screenshots/6.9` 和 `appstore/screenshots/6.5`。
+6. 在 Actions 里手动运行 TestFlight 工作流。密钥齐了才会归档并上传。
