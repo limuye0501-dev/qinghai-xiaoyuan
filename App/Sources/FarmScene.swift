@@ -8,7 +8,16 @@ final class FarmScene: SKScene {
     private let scroll = SKNode()
     private let bg = SKSpriteNode()
     private let envTint = SKSpriteNode()
+    private let nightVeil = SKSpriteNode()
+    private let moonLift = SKSpriteNode()
     private let skyTint = SKSpriteNode()
+    private let soilLift = SKSpriteNode()
+    private let lockRoot = SKNode()
+    private let lockPrice = SKLabelNode(fontNamed: "PingFangSC-Semibold")
+    private let lockPill = SKShapeNode()
+    private let lockCoin = SKShapeNode(circleOfRadius: 9)
+    private var lockBuilt = false
+    private var warmGlows: [SKShapeNode] = []
     private let soilNode = SKNode()
     private let soilCrop = SKCropNode()
     private let soilSprite = SKSpriteNode()
@@ -19,10 +28,12 @@ final class FarmScene: SKScene {
     private var soilMaskKey = ""
     private var fringeKey = ""
     private var furrowNode = SKShapeNode()
+    private var furrowLight = SKShapeNode()
     private var flyerNodes: [SKSpriteNode] = []
     private let birdNode = SKShapeNode(ellipseOf: CGSize(width: 28, height: 16))
     private var lanterns: [SKShapeNode] = []
     private var wires: [SKShapeNode] = []
+    private var poles: [SKShapeNode] = []
     private let tower = SKSpriteNode()
     private let towerSnow = SKSpriteNode()
     private let beamShape = SKShapeNode()
@@ -53,21 +64,38 @@ final class FarmScene: SKScene {
         addChild(stage)
         stage.addChild(bg)
         stage.addChild(envTint)
+        stage.addChild(nightVeil)
+        stage.addChild(moonLift)
         stage.addChild(scroll)
+        stage.addChild(lockRoot)
         scroll.zPosition = 12
         scroll.addChild(soilCrop)
         scroll.addChild(fringeRoot)
         fringeRoot.zPosition = 9
         soilCrop.addChild(soilSprite)
+        soilCrop.addChild(soilLift)
         soilCrop.addChild(wetSprite)
         soilCrop.addChild(snowBlanket)
         soilCrop.addChild(furrowNode)
+        soilCrop.addChild(furrowLight)
         soilCrop.addChild(soilNode)
         furrowNode.strokeColor = SKColor(red: 0.36, green: 0.22, blue: 0.1, alpha: 0.45)
-        furrowNode.lineWidth = 2.2
+        furrowNode.lineWidth = 10
+        furrowNode.lineCap = .round
         furrowNode.fillColor = .clear
         furrowNode.zPosition = 5
+        furrowLight.strokeColor = SKColor(red: 0.91, green: 0.75, blue: 0.53, alpha: 0.55)
+        furrowLight.lineWidth = 3.6
+        furrowLight.lineCap = .round
+        furrowLight.fillColor = .clear
+        furrowLight.zPosition = 5.2
         soilSprite.zPosition = 1
+        soilLift.texture = FarmScene.whiteTex
+        soilLift.color = SKColor(red: 0.72, green: 0.48, blue: 0.24, alpha: 1)
+        soilLift.colorBlendFactor = 1
+        soilLift.blendMode = .screen
+        soilLift.alpha = 0.30
+        soilLift.zPosition = 1.4
         wetSprite.zPosition = 2
         snowBlanket.zPosition = 3
         birdNode.fillColor = SKColor(red: 0.42, green: 0.28, blue: 0.16, alpha: 1)
@@ -99,8 +127,18 @@ final class FarmScene: SKScene {
         envTint.texture = grade
         envTint.colorBlendFactor = 1
         envTint.blendMode = .multiply
-        envTint.zPosition = 2
+        envTint.zPosition = 46
         envTint.alpha = 0
+        nightVeil.texture = grade
+        nightVeil.colorBlendFactor = 1
+        nightVeil.blendMode = .alpha
+        nightVeil.zPosition = 47
+        nightVeil.alpha = 0
+        moonLift.texture = grade
+        moonLift.colorBlendFactor = 1
+        moonLift.blendMode = .screen
+        moonLift.zPosition = 48
+        moonLift.alpha = 0
         skyTint.texture = grade
         skyTint.colorBlendFactor = 1
         skyTint.blendMode = .add
@@ -109,6 +147,22 @@ final class FarmScene: SKScene {
         bg.zPosition = 0
         hero.zPosition = 200
         cat.zPosition = 190
+        let heroRim = SKShapeNode(circleOfRadius: 78)
+        heroRim.fillColor = SKColor(red: 1, green: 0.78, blue: 0.48, alpha: 0.55)
+        heroRim.strokeColor = .clear
+        heroRim.blendMode = .add
+        heroRim.name = "rim"
+        heroRim.alpha = 0
+        heroRim.zPosition = -1
+        hero.addChild(heroRim)
+        let catRim = SKShapeNode(circleOfRadius: 36)
+        catRim.fillColor = SKColor(red: 1, green: 0.72, blue: 0.42, alpha: 0.4)
+        catRim.strokeColor = .clear
+        catRim.blendMode = .add
+        catRim.name = "rim"
+        catRim.alpha = 0
+        catRim.zPosition = -1
+        cat.addChild(catRim)
         beam.anchorPoint = CGPoint(x: 0, y: 0.5)
         beam.blendMode = .add
         beam.alpha = 0
@@ -166,6 +220,10 @@ final class FarmScene: SKScene {
         bg.position = CGPoint(x: L.lawnBox.midX, y: sy(L.lawnBox.midY))
         envTint.size = CGSize(width: L.W, height: L.H)
         envTint.position = CGPoint(x: L.W / 2, y: H / 2)
+        nightVeil.size = envTint.size
+        nightVeil.position = envTint.position
+        moonLift.size = envTint.size
+        moonLift.position = envTint.position
         skyTint.size = envTint.size
         skyTint.position = envTint.position
         let night = s.day.night
@@ -176,15 +234,26 @@ final class FarmScene: SKScene {
         // Night matches the prototype's light slate multiply under the characters, so the lawn
         // goes moonlit and the hero and crops keep their own colour.
         if night > 0.02 && s.mode == "yard" {
-            envTint.color = SKColor(red: 0.38, green: 0.48, blue: 0.75, alpha: 1)
+            // Two prototype multiplies collapsed into one (env hue-multiply, then the day-cycle multiply),
+            // then a navy veil and a moonlight screen. Above the soil and lawn, under the hero, cat and lamps.
+            envTint.color = SKColor(red: 0.16, green: 0.26, blue: 0.62, alpha: 1)
             envTint.blendMode = .multiply
-            envTint.alpha = CGFloat(0.40 * night)
+            envTint.alpha = CGFloat(0.80 * night)
+            nightVeil.color = SKColor(red: 0.08, green: 0.15, blue: 0.36, alpha: 1)
+            nightVeil.alpha = CGFloat(0.38 * night)
+            moonLift.color = SKColor(red: 0.45, green: 0.62, blue: 0.86, alpha: 1)
+            moonLift.alpha = CGFloat(0.18 * night)
         } else if s.weatherKind == "rain" && s.mode == "yard" {
-            envTint.color = SKColor(red: 0.77, green: 0.82, blue: 0.88, alpha: 1)
+            envTint.color = SKColor(red: 0.55, green: 0.63, blue: 0.75, alpha: 1)
             envTint.blendMode = .multiply
-            envTint.alpha = 0.48
+            envTint.alpha = 0.42
+            nightVeil.color = SKColor(red: 0.11, green: 0.16, blue: 0.27, alpha: 1)
+            nightVeil.alpha = 0.16
+            moonLift.alpha = 0
         } else {
             envTint.alpha = 0
+            nightVeil.alpha = 0
+            moonLift.alpha = 0
         }
         if golden > 0.2 {
             skyTint.color = SKColor(red: 1, green: 0.72, blue: 0.42, alpha: 1)
@@ -203,6 +272,8 @@ final class FarmScene: SKScene {
         drawLife(s, H: H)
         drawLanterns(s, H: H)
         drawDecor(s, H: H)
+        drawWarmLights(s, H: H)
+        drawLock(s, H: H)
         drawHero(s, H: H)
         drawCat(s, H: H)
         drawBanner(s, H: H)
@@ -254,23 +325,27 @@ final class FarmScene: SKScene {
             let image = renderer.image { ctx in
                 let c = ctx.cgContext
                 c.setFillColor(UIColor.white.cgColor)
-                c.setShadow(offset: .zero, blur: 46, color: UIColor.white.cgColor)
-                for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
-                    let pts = [g.tl, g.tr, g.br, g.bl]
-                    let cx = pts.reduce(0.0) { $0 + Double($1.x) } / 4
-                    let cy = pts.reduce(0.0) { $0 + Double($1.y) } / 4
+                c.setShadow(offset: .zero, blur: 12, color: UIColor.white.cgColor)
+                let outline = fieldOutline(s, L: L)
+                if outline.count > 8 {
                     c.beginPath()
-                    for (k, p) in pts.enumerated() {
-                        let px = Double(p.x)
-                        let py = Double(p.y)
-                        let wobble = sin(px * 0.045 + py * 0.03) * 16
-                        let ox = px + (px - cx) * 0.12 + wobble
-                        let oy = py + (py - cy) * 0.08 + sin(px * 0.02) * 8
-                        let q = CGPoint(x: CGFloat(ox * scale), y: CGFloat(oy * scale))
+                    for (k, p) in outline.enumerated() {
+                        let q = CGPoint(x: p.x * CGFloat(scale), y: p.y * CGFloat(scale))
                         if k == 0 { c.move(to: q) } else { c.addLine(to: q) }
                     }
                     c.closePath()
                     c.fillPath()
+                } else {
+                    for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
+                        let pts = [g.tl, g.tr, g.br, g.bl]
+                        c.beginPath()
+                        for (k, p) in pts.enumerated() {
+                            let q = CGPoint(x: p.x * CGFloat(scale), y: p.y * CGFloat(scale))
+                            if k == 0 { c.move(to: q) } else { c.addLine(to: q) }
+                        }
+                        c.closePath()
+                        c.fillPath()
+                    }
                 }
             }
             soilMaskSprite.texture = SKTexture(image: image)
@@ -280,64 +355,120 @@ final class FarmScene: SKScene {
         soilCrop.maskNode = soilMaskSprite
     }
 
-    /// A low band of trodden dirt and a few small flowers where the bed meets the lawn.
+    /// A low band of trodden dirt and a few small flowers along the wavy bed edge.
     private func placeFringe(_ s: GameSession, L: YardLayout, H: Double) {
         let key = soilMaskKey + (s.weatherKind == "snow" ? "s" : "")
         if key == fringeKey, fringeRoot.children.count > 0 { return }
         fringeKey = key
         fringeRoot.removeAllChildren()
+        if s.weatherKind == "snow" { return }
         let flowers = ["daisy", "buttercup", "clover", "dandelion", "forgetmenot", "cosmos"]
+        let outline = fieldOutline(s, L: L)
+        guard outline.count > 8 else { return }
+        let cx = outline.reduce(0.0) { $0 + Double($1.x) } / Double(outline.count)
+        let cy = outline.reduce(0.0) { $0 + Double($1.y) } / Double(outline.count)
+        var n = 0
+        var acc = 18.0
+        for i in 0..<outline.count {
+            let p0 = outline[i]
+            let p1 = outline[(i + 1) % outline.count]
+            let seg = hypot(Double(p1.x - p0.x), Double(p1.y - p0.y))
+            acc += seg
+            if acc < 22 { continue }
+            acc = 0
+            let ix = Double(p0.x) - cx, iy = Double(p0.y) - cy
+            let mag = max(1, hypot(ix, iy))
+            let ox = Double(p0.x) + ix / mag * 7
+            let oy = Double(p0.y) + iy / mag * 4
+            let dirt = SKShapeNode(ellipseOf: CGSize(width: 36, height: 12))
+            dirt.fillColor = SKColor(red: 0.76, green: 0.58, blue: 0.36, alpha: 0.78)
+            dirt.strokeColor = .clear
+            dirt.position = CGPoint(x: CGFloat(ox), y: CGFloat(H - oy))
+            dirt.zRotation = CGFloat(atan2(p1.y - p0.y, p1.x - p0.x))
+            dirt.zPosition = 8
+            fringeRoot.addChild(dirt)
+            if n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
+                let sp = SKSpriteNode(texture: SKTexture(image: img))
+                let sc: CGFloat = 0.22
+                sp.size = CGSize(width: img.size.width * sc, height: img.size.height * sc)
+                sp.anchorPoint = CGPoint(x: 0.5, y: 0.1)
+                let fx = Double(p0.x) + ix / mag * 16
+                let fy = Double(p0.y) + iy / mag * 8
+                sp.position = CGPoint(x: CGFloat(fx), y: CGFloat(H - fy))
+                sp.zPosition = 10
+                fringeRoot.addChild(sp)
+            }
+            n += 1
+        }
+    }
+
+    /// The dug bed as one soft loop: union of unlocked cells, meadow meander, then a few rounding passes.
+    private func fieldOutline(_ s: GameSession, L: YardLayout) -> [CGPoint] {
         var at: [String: Int] = [:]
         for (i, g) in L.plots.enumerated() { at["\(g.row),\(g.col)"] = i }
-        func open(_ r: Int, _ c: Int) -> Bool {
+        func dug(_ r: Int, _ c: Int) -> Bool {
             guard let i = at["\(r),\(c)"], i < s.state.plots.count else { return false }
             return s.state.plots[i].unlocked
         }
-        if s.weatherKind == "snow" { return }
-        var n = 0
+        struct Edge { var a: CGPoint; var b: CGPoint }
+        var edges: [Edge] = []
         for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
-            let sides: [((CGPoint, CGPoint), Int, Int)] = [
-                ((g.tl, g.tr), g.row - 1, g.col),
-                ((g.bl, g.br), g.row + 1, g.col),
-                ((g.tl, g.bl), g.row, g.col - 1),
-                ((g.tr, g.br), g.row, g.col + 1)
-            ]
-            for (edge, nr, nc) in sides where !open(nr, nc) {
-                let ax = Double(edge.0.x), ay = Double(edge.0.y)
-                let bx = Double(edge.1.x), by = Double(edge.1.y)
-                let len = max(1, hypot(bx - ax, by - ay))
-                var dist = 6.0
-                while dist < len - 4 {
-                    let u = dist / len
-                    let x = ax + (bx - ax) * u
-                    let y = ay + (by - ay) * u
-                    let ix = g.x - x, iy = g.y - y
-                    let mag = max(1, hypot(ix, iy))
-                    let ox = x - ix / mag * 6
-                    let oy = y - iy / mag * 3
-                    let dirt = SKShapeNode(ellipseOf: CGSize(width: 34, height: 12))
-                    dirt.fillColor = SKColor(red: 0.72, green: 0.55, blue: 0.34, alpha: 0.72)
-                    dirt.strokeColor = .clear
-                    dirt.position = CGPoint(x: CGFloat(ox), y: CGFloat(H - oy))
-                    dirt.zRotation = CGFloat(atan2(by - ay, bx - ax))
-                    dirt.zPosition = 8
-                    fringeRoot.addChild(dirt)
-                    if n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
-                        let sp = SKSpriteNode(texture: SKTexture(image: img))
-                        let sc: CGFloat = 0.22
-                        sp.size = CGSize(width: img.size.width * sc, height: img.size.height * sc)
-                        sp.anchorPoint = CGPoint(x: 0.5, y: 0.1)
-                        let fx = x - ix / mag * 14
-                        let fy = y - iy / mag * 8
-                        sp.position = CGPoint(x: CGFloat(fx), y: CGFloat(H - fy))
-                        sp.zPosition = 10
-                        fringeRoot.addChild(sp)
-                    }
-                    n += 1
-                    dist += 22
-                }
-            }
+            if !dug(g.row - 1, g.col) { edges.append(Edge(a: g.tl, b: g.tr)) }
+            if !dug(g.row, g.col + 1) { edges.append(Edge(a: g.tr, b: g.br)) }
+            if !dug(g.row + 1, g.col) { edges.append(Edge(a: g.br, b: g.bl)) }
+            if !dug(g.row, g.col - 1) { edges.append(Edge(a: g.bl, b: g.tl)) }
         }
+        guard !edges.isEmpty else { return [] }
+        func near(_ p: CGPoint, _ q: CGPoint) -> Bool { hypot(Double(p.x - q.x), Double(p.y - q.y)) < 1.5 }
+        var used = [Bool](repeating: false, count: edges.count)
+        used[0] = true
+        var cur = edges[0]
+        var raw: [CGPoint] = []
+        var guardN = 0
+        while guardN < edges.count + 2 {
+            guardN += 1
+            let steps = 8
+            for k in 0..<steps {
+                let u = Double(k) / Double(steps)
+                let x = Double(cur.a.x) + (Double(cur.b.x) - Double(cur.a.x)) * u
+                let y = Double(cur.a.y) + (Double(cur.b.y) - Double(cur.a.y)) * u
+                let w = meadowWob(x, y)
+                raw.append(CGPoint(x: CGFloat(x + w.dx), y: CGFloat(y + w.dy)))
+            }
+            var found = -1
+            var flip = false
+            for j in edges.indices where !used[j] {
+                if near(edges[j].a, cur.b) { found = j; break }
+                if near(edges[j].b, cur.b) { found = j; flip = true; break }
+            }
+            if found < 0 { break }
+            used[found] = true
+            let e = edges[found]
+            cur = flip ? Edge(a: e.b, b: e.a) : e
+        }
+        guard raw.count >= 12 else { return [] }
+        var pts = raw
+        let n = pts.count
+        for _ in 0..<4 {
+            var q = [CGPoint](repeating: .zero, count: n)
+            for i in 0..<n {
+                var sx = 0.0, sy = 0.0
+                for (d, wt) in [(-2, 1.0), (-1, 2.0), (0, 3.0), (1, 2.0), (2, 1.0)] {
+                    let p = pts[(i + d + n) % n]
+                    sx += Double(p.x) * wt
+                    sy += Double(p.y) * wt
+                }
+                q[i] = CGPoint(x: CGFloat(sx / 9), y: CGFloat(sy / 9))
+            }
+            pts = q
+        }
+        return pts
+    }
+
+    private func meadowWob(_ x: Double, _ y: Double) -> (dx: Double, dy: Double) {
+        let dx = 24 * sin(y * 0.019 + x * 0.006) + 13 * sin(y * 0.041 + x * 0.013 + 2.4) + 9 * sin(y * 0.057 + 1.3) + 4 * sin(y * 0.13 + x * 0.02)
+        let dy = 15 * sin(x * 0.022 + y * 0.009 + 0.7) + 8 * sin(x * 0.067 + 2.1) + 3 * sin(x * 0.15)
+        return (dx, dy)
     }
 
     private func drawSoil(_ s: GameSession, H: Double) {
@@ -360,22 +491,22 @@ final class FarmScene: SKScene {
         snowBlanket.isHidden = !snow || open == 0
         if soilSprite.texture == nil { soilSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_dry.png") }
         if wetSprite.texture == nil { wetSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_wet.png") }
-        if s.day.night > 0.45 {
-            soilSprite.color = SKColor(red: 0.55, green: 0.62, blue: 0.72, alpha: 1)
-            soilSprite.colorBlendFactor = 0.62
-        } else {
-            soilSprite.color = SKColor(red: 0.84, green: 0.66, blue: 0.42, alpha: 1)
-            soilSprite.colorBlendFactor = 0.72
-        }
+        // Lift the dark soil texture toward a warm raked bed. The night grade above the field does the blue.
+        soilSprite.color = SKColor(red: 0.92, green: 0.74, blue: 0.50, alpha: 1)
+        soilSprite.colorBlendFactor = snow ? 0 : 0.34
+        soilLift.isHidden = snow || open == 0
         let fieldSize = CGSize(width: CGFloat(L.W), height: CGFloat(max(L.fieldBot, 1)))
-        for sp in [soilSprite, wetSprite, snowBlanket] {
+        for sp in [soilSprite, soilLift, wetSprite, snowBlanket] {
             sp.size = fieldSize
             sp.position = CGPoint(x: CGFloat(L.W / 2), y: CGFloat(H - L.fieldBot / 2))
         }
         wetSprite.alpha = open == 0 ? 0 : CGFloat(0.08 + 0.12 * Double(watered) / Double(open))
         if s.weatherKind == "rain" { wetSprite.alpha = max(wetSprite.alpha, 0.22) }
-        snowBlanket.alpha = 0.72
+        snowBlanket.color = SKColor(red: 223.0 / 255, green: 230.0 / 255, blue: 243.0 / 255, alpha: 1)
+        snowBlanket.colorBlendFactor = 1
+        snowBlanket.alpha = 0.94
         // Four long furrows per unlocked row, the way the prototype traces the tilled field.
+        let crests = CGMutablePath()
         for r in rows {
             let y0 = L.rowTop.indices.contains(r) ? L.rowTop[r] : 0
             let y1 = r + 1 < L.rowTop.count ? L.rowTop[r + 1] : y0 + 80
@@ -385,18 +516,32 @@ final class FarmScene: SKScene {
                 let x0 = L.innerX(base, -1)
                 let x1 = L.innerX(base, 1)
                 var x = x0
+                var crestStarted = false
                 while x <= x1 {
                     let yy = base + sin(x * 0.02 + Double(r + k)) * 3
                     let p = CGPoint(x: CGFloat(x), y: CGFloat(H - yy))
+                    let crest = CGPoint(x: CGFloat(x), y: CGFloat(H - (yy - 5)))
                     if started { furrows.addLine(to: p) } else { furrows.move(to: p); started = true }
-                    x += 18
+                    if crestStarted { crests.addLine(to: crest) } else { crests.move(to: crest); crestStarted = true }
+                    x += 14
                 }
             }
         }
         furrowNode.path = furrows
-        furrowNode.isHidden = open == 0 || snow
-        furrowNode.strokeColor = SKColor(red: 0.62, green: 0.45, blue: 0.26, alpha: 0.55)
-        furrowNode.lineWidth = 3.4
+        furrowLight.path = crests
+        furrowNode.isHidden = open == 0
+        furrowLight.isHidden = open == 0
+        if snow {
+            furrowNode.strokeColor = SKColor(red: 0.36, green: 0.45, blue: 0.65, alpha: 0.72)
+            furrowNode.lineWidth = 14
+            furrowLight.strokeColor = SKColor(white: 1, alpha: 0.82)
+            furrowLight.lineWidth = 5
+        } else {
+            furrowNode.strokeColor = SKColor(red: 0.59, green: 0.41, blue: 0.24, alpha: 0.48)
+            furrowNode.lineWidth = 10
+            furrowLight.strokeColor = SKColor(red: 0.91, green: 0.75, blue: 0.53, alpha: 0.62)
+            furrowLight.lineWidth = 3.6
+        }
         placeFringe(s, L: L, H: H)
         // A few stable clods so empty earth isn't a flat slab.
         soilNode.removeAllChildren()
@@ -459,6 +604,7 @@ final class FarmScene: SKScene {
         guard s.festivalActive, let L = s.layout, s.mode == "yard" else {
             lanterns.forEach { $0.isHidden = true }
             wires.forEach { $0.isHidden = true }
+            poles.forEach { $0.isHidden = true }
             return
         }
         let F = C().festival
@@ -466,36 +612,72 @@ final class FarmScene: SKScene {
         let strings = F.strings.filter { $0.count == 2 }
         while wires.count < strings.count {
             let n = SKShapeNode()
-            n.strokeColor = SKColor(red: 0.45, green: 0.32, blue: 0.16, alpha: 0.95)
-            n.lineWidth = 3.2
+            n.strokeColor = SKColor(red: 60.0 / 255, green: 40.0 / 255, blue: 28.0 / 255, alpha: 0.7)
+            n.lineWidth = 2.2
+            n.lineCap = .round
             n.fillColor = .clear
             n.zPosition = 69
             stage.addChild(n)
             wires.append(n)
         }
+        while poles.count < strings.count * 2 {
+            let n = SKShapeNode()
+            n.fillColor = SKColor(red: 0.66, green: 0.54, blue: 0.29, alpha: 1)
+            n.strokeColor = .clear
+            n.zPosition = 68
+            stage.addChild(n)
+            poles.append(n)
+        }
         let need = strings.count * F.perString
         while lanterns.count < need {
-            let n = SKShapeNode(ellipseOf: CGSize(width: 36, height: 44))
+            // Pivot sits on the wire. The paper body hangs 22px below it, the way the prototype draws it.
+            let n = SKShapeNode(circleOfRadius: 0.5)
+            n.fillColor = .clear
+            n.strokeColor = .clear
             n.zPosition = 70
-            n.lineWidth = 1
-            let cap = SKShapeNode(rectOf: CGSize(width: 16, height: 5), cornerRadius: 1)
-            cap.fillColor = SKColor(red: 0.23, green: 0.16, blue: 0.12, alpha: 1)
-            cap.strokeColor = .clear
-            cap.position = CGPoint(x: 0, y: 22)
-            cap.name = "capA"
-            n.addChild(cap)
-            let capB = SKShapeNode(rectOf: CGSize(width: 16, height: 5), cornerRadius: 1)
-            capB.fillColor = cap.fillColor
-            capB.strokeColor = .clear
-            capB.position = CGPoint(x: 0, y: -22)
-            n.addChild(capB)
-            let glow = SKShapeNode(circleOfRadius: 22)
-            glow.fillColor = SKColor(red: 1, green: 0.9, blue: 0.55, alpha: 0.55)
+            let hanger = SKShapeNode()
+            let hp = CGMutablePath()
+            hp.move(to: CGPoint(x: 0, y: 0))
+            hp.addLine(to: CGPoint(x: 0, y: -8))
+            hanger.path = hp
+            hanger.strokeColor = SKColor(red: 60.0 / 255, green: 40.0 / 255, blue: 28.0 / 255, alpha: 0.7)
+            hanger.lineWidth = 1.5
+            hanger.name = "hanger"
+            n.addChild(hanger)
+            let body = SKShapeNode(ellipseOf: CGSize(width: 24, height: 26))
+            body.position = CGPoint(x: 0, y: -22)
+            body.lineWidth = 1
+            body.name = "body"
+            n.addChild(body)
+            let rib = SKShapeNode(ellipseOf: CGSize(width: 12, height: 26))
+            rib.position = CGPoint(x: 0, y: -22)
+            rib.fillColor = .clear
+            rib.strokeColor = SKColor(red: 0.31, green: 0.16, blue: 0.08, alpha: 0.35)
+            rib.lineWidth = 1.2
+            n.addChild(rib)
+            for (name, y) in [("capA", -7.0), ("capB", -33.0)] {
+                let cap = SKShapeNode(rectOf: CGSize(width: 14, height: 4), cornerRadius: 1)
+                cap.fillColor = SKColor(red: 0.23, green: 0.16, blue: 0.12, alpha: 1)
+                cap.strokeColor = .clear
+                cap.position = CGPoint(x: 0, y: y)
+                cap.name = name
+                n.addChild(cap)
+            }
+            let glow = SKShapeNode(circleOfRadius: 36)
+            glow.position = CGPoint(x: 0, y: -22)
+            glow.fillColor = SKColor(red: 1, green: 0.67, blue: 0.35, alpha: 0.55)
             glow.strokeColor = .clear
             glow.blendMode = .add
             glow.name = "glow"
             glow.zPosition = -1
             n.addChild(glow)
+            let core = SKShapeNode(circleOfRadius: 10)
+            core.position = CGPoint(x: 0, y: -22)
+            core.fillColor = SKColor(red: 1, green: 0.93, blue: 0.75, alpha: 0.8)
+            core.strokeColor = .clear
+            core.blendMode = .add
+            core.name = "core"
+            n.addChild(core)
             stage.addChild(n)
             lanterns.append(n)
         }
@@ -506,49 +688,57 @@ final class FarmScene: SKScene {
             SKColor(red: 1, green: 0.95, blue: 0.85, alpha: 1),
             SKColor(red: 0.95, green: 0.63, blue: 0.23, alpha: 1)
         ]
-        // Strings start to the right of the order board so paper lanterns never cover its text.
-        let clearX = L.board.maxX + 40
+        let ph = F.poleH * box.height
         var index = 0
+        var poleIndex = 0
         for (w, wire) in strings.enumerated() {
             let a = wire[0], b = wire[1]
             let ax = box.minX + a[0] * box.width, ay = box.minY + a[1] * box.height
             let bx = box.minX + b[0] * box.width, by = box.minY + b[1] * box.height
             let len = hypot(bx - ax, by - ay)
             let path = CGMutablePath()
-            var started = false
             for i in 0...24 {
                 let u = Double(i) / 24
                 let x = ax + (bx - ax) * u
                 let y = ay + (by - ay) * u + sin(u * .pi) * len * 0.08
-                if x < clearX { continue }
                 let p = CGPoint(x: CGFloat(x), y: CGFloat(H - y))
-                if started { path.addLine(to: p) } else { path.move(to: p); started = true }
+                if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
             }
             wires[w].path = path
             wires[w].isHidden = false
+            wires[w].lineWidth = 2.2
+            for end in [(ax, ay), (bx, by)] {
+                let pole = poles[poleIndex]
+                poleIndex += 1
+                pole.isHidden = false
+                pole.path = CGPath(rect: CGRect(x: -3.5, y: -CGFloat(ph), width: 7, height: CGFloat(ph)), transform: nil)
+                pole.position = CGPoint(x: CGFloat(end.0), y: CGFloat(H - end.1))
+            }
             for k in 1...F.perString {
                 let u = Double(k) / Double(F.perString + 1)
                 let sag = sin(u * .pi) * len * 0.08
                 let x = ax + (bx - ax) * u
                 let y = ay + (by - ay) * u + sag
-                let sway = sin(t * F.swayHz * 2 * .pi + Double(k) * 0.9 + Double(w) * 1.7) * F.sway
+                let sway = (sin(t * F.swayHz * 2 * .pi + Double(k) * 0.9 + Double(w) * 1.7) * 0.75
+                            + sin(t * 0.9 + Double(k) * 1.6) * 0.25) * F.sway
                 let n = lanterns[index]
                 index += 1
-                guard x >= clearX else { n.isHidden = true; continue }
                 n.isHidden = false
                 n.position = CGPoint(x: CGFloat(x), y: CGFloat(H - y))
                 n.zRotation = CGFloat(sway)
-                n.fillColor = colors[(k + w) % colors.count]
-                n.strokeColor = SKColor(white: 0.25, alpha: 0.35)
-                let flick = 1 - F.flicker * (0.5 + 0.5 * sin(t * 7.3 + Double(k) * 2.9))
-                n.alpha = 1
-                if let glow = n.childNode(withName: "glow") {
-                    glow.alpha = CGFloat(night * (0.45 + 0.55 * flick))
+                let flick = 1 - F.flicker * (0.5 + 0.5 * sin(t * 7.3 + Double(k) * 2.9 + Double(w)))
+                    * (0.6 + 0.4 * sin(t * 3.1 + Double(k) * 1.3))
+                if let body = n.childNode(withName: "body") as? SKShapeNode {
+                    body.fillColor = colors[(k + w) % colors.count]
+                    body.strokeColor = SKColor(white: 0.25, alpha: 0.25)
                 }
+                n.childNode(withName: "glow")?.alpha = CGFloat(night * (0.35 + 0.55 * flick))
+                n.childNode(withName: "core")?.alpha = CGFloat(night * (0.45 + 0.55 * flick))
             }
         }
         for i in index..<lanterns.count { lanterns[i].isHidden = true }
         for i in strings.count..<wires.count { wires[i].isHidden = true }
+        for i in poleIndex..<poles.count { poles[i].isHidden = true }
     }
 
     private func drawCrops(_ s: GameSession, H: Double) {
@@ -625,12 +815,147 @@ final class FarmScene: SKScene {
             let x = d.cat == true ? L.cat.x + 6 : box.minX + fx * box.width
             let y = d.cat == true ? L.cat.y + 8 : box.minY + fy * box.height
             node.position = CGPoint(x: x, y: H - y)
-            node.alpha = s.day.night > 0.4 && d.glow ? 1 : 0.95
-            if d.glow && s.day.night > 0.3 {
-                node.color = SKColor(red: 1, green: 0.85, blue: 0.45, alpha: 1)
-                node.colorBlendFactor = CGFloat(s.day.night * 0.35)
+            let lit = d.glow && s.day.night > 0.25
+            node.zPosition = lit ? 85 : 30
+            node.alpha = 1
+            if lit {
+                node.color = SKColor(red: 1, green: 0.72, blue: 0.35, alpha: 1)
+                node.colorBlendFactor = CGFloat(s.day.night * 0.45)
             } else { node.colorBlendFactor = 0 }
+            if d.glow {
+                let glow = node.childNode(withName: "glow") as? SKShapeNode ?? {
+                    let g = SKShapeNode(circleOfRadius: 90)
+                    g.fillColor = SKColor(red: 1, green: 0.62, blue: 0.28, alpha: 0.55)
+                    g.strokeColor = .clear
+                    g.blendMode = .add
+                    g.name = "glow"
+                    g.zPosition = -1
+                    node.addChild(g)
+                    return g
+                }()
+                glow.alpha = lit ? CGFloat(0.55 * s.day.night) : 0
+                glow.position = CGPoint(x: 0, y: node.size.height * 0.15)
+            }
         }
+    }
+
+    /// Windows and the painted shed/well lamps. Additive, so they stay warm above the blue grade.
+    private func drawWarmLights(_ s: GameSession, H: Double) {
+        guard let L = s.layout, s.mode == "yard" else {
+            warmGlows.forEach { $0.isHidden = true }
+            return
+        }
+        let night = s.day.night
+        let spots: [(Double, Double, CGFloat)] = [
+            (0.645, 0.055, 26), (0.43, 0.082, 22), (0.335, 0.07, 20), (0.56, 0.093, 22), (0.735, 0.04, 18),
+            (0.86, 0.135, 70), (0.105, 0.15, 56)
+        ]
+        while warmGlows.count < spots.count {
+            let n = SKShapeNode(circleOfRadius: 20)
+            n.fillColor = SKColor(red: 1, green: 0.72, blue: 0.38, alpha: 0.7)
+            n.strokeColor = .clear
+            n.blendMode = .add
+            n.zPosition = 82
+            stage.addChild(n)
+            warmGlows.append(n)
+        }
+        let box = L.lawnBox
+        let t = Date().timeIntervalSinceReferenceDate
+        for (i, spot) in spots.enumerated() {
+            let n = warmGlows[i]
+            n.isHidden = night < 0.05
+            let x = box.minX + spot.0 * box.width
+            let y = box.minY + spot.1 * box.height
+            n.position = CGPoint(x: CGFloat(x), y: CGFloat(H - y))
+            let flick = 0.85 + 0.15 * sin(t * 1.6 + Double(i) * 1.7)
+            n.alpha = CGFloat(night * 0.55 * flick)
+            let r = spot.2
+            n.xScale = r / 20
+            n.yScale = r / 20
+        }
+    }
+
+    /// Padlock and the coin price of the next row, above the field. Tap buys it.
+    private func drawLock(_ s: GameSession, H: Double) {
+        guard s.mode == "yard", let L = s.layout else { lockRoot.isHidden = true; return }
+        let i = nextUnlockPlot(s.state)
+        guard i >= 0, i < L.plots.count, i < s.state.plots.count, !s.state.plots[i].unlocked else {
+            lockRoot.isHidden = true
+            return
+        }
+        if !lockBuilt {
+            lockBuilt = true
+            lockRoot.zPosition = 60
+            let shackle = SKShapeNode()
+            let arc = CGMutablePath()
+            arc.addArc(center: CGPoint(x: 0, y: 4), radius: 11, startAngle: .pi, endAngle: 0, clockwise: false)
+            arc.move(to: CGPoint(x: -11, y: 4))
+            arc.addLine(to: CGPoint(x: -11, y: -2))
+            arc.move(to: CGPoint(x: 11, y: 4))
+            arc.addLine(to: CGPoint(x: 11, y: -2))
+            shackle.path = arc
+            shackle.strokeColor = SKColor(red: 0.29, green: 0.31, blue: 0.30, alpha: 1)
+            shackle.lineWidth = 6
+            shackle.lineCap = .round
+            shackle.position = CGPoint(x: 0, y: 18)
+            shackle.name = "shackle"
+            lockRoot.addChild(shackle)
+            let body = SKShapeNode(rectOf: CGSize(width: 34, height: 26), cornerRadius: 7)
+            body.fillColor = SKColor(red: 0.91, green: 0.69, blue: 0.29, alpha: 1)
+            body.strokeColor = SKColor(red: 0.42, green: 0.27, blue: 0.09, alpha: 1)
+            body.lineWidth = 3
+            body.position = CGPoint(x: 0, y: 4)
+            body.name = "body"
+            lockRoot.addChild(body)
+            let hole = SKShapeNode(circleOfRadius: 3.2)
+            hole.fillColor = SKColor(red: 0.42, green: 0.27, blue: 0.09, alpha: 1)
+            hole.strokeColor = .clear
+            hole.position = CGPoint(x: 0, y: -1)
+            lockRoot.addChild(hole)
+            lockPill.fillColor = SKColor(red: 1, green: 0.97, blue: 0.84, alpha: 1)
+            lockPill.strokeColor = SKColor(red: 0.42, green: 0.27, blue: 0.09, alpha: 1)
+            lockPill.lineWidth = 2.5
+            lockPill.position = CGPoint(x: 0, y: -30)
+            lockPill.name = "pill"
+            lockRoot.addChild(lockPill)
+            lockCoin.fillColor = SKColor(red: 0.95, green: 0.76, blue: 0.18, alpha: 1)
+            lockCoin.strokeColor = SKColor(red: 0.72, green: 0.48, blue: 0.08, alpha: 1)
+            lockCoin.lineWidth = 1.5
+            lockCoin.position = CGPoint(x: -28, y: -30)
+            lockCoin.name = "coin"
+            lockRoot.addChild(lockCoin)
+            lockPrice.fontSize = 22
+            lockPrice.fontColor = SKColor(red: 0.17, green: 0.16, blue: 0.14, alpha: 1)
+            lockPrice.verticalAlignmentMode = .center
+            lockPrice.horizontalAlignmentMode = .left
+            lockPrice.position = CGPoint(x: -14, y: -30)
+            lockPrice.name = "price"
+            lockRoot.addChild(lockPrice)
+        }
+        let g = L.plots[i]
+        let screenY = g.y - s.camY
+        lockRoot.isHidden = false
+        lockRoot.position = CGPoint(x: CGFloat(g.x), y: CGFloat(H - screenY))
+        let gated = plotGated(s.state, i)
+        let cost = nextUnlockCost(s.state)
+        let afford = !gated && s.state.coins >= cost
+        let label = gated ? "完整版" : "\(cost)"
+        lockPrice.text = label
+        lockPrice.fontColor = gated ? .white : (afford
+            ? SKColor(red: 0.17, green: 0.16, blue: 0.14, alpha: 1)
+            : SKColor(red: 0.86, green: 0.33, blue: 0.24, alpha: 1))
+        let textW = CGFloat(label.count * (gated ? 20 : 14) + 18)
+        let w = max(88, textW + 36)
+        lockPill.path = CGPath(roundedRect: CGRect(x: -w / 2, y: -16, width: w, height: 32), cornerWidth: 16, cornerHeight: 16, transform: nil)
+        lockPill.fillColor = gated
+            ? SKColor(red: 0.25, green: 0.48, blue: 0.54, alpha: 1)
+            : SKColor(red: 1, green: 0.97, blue: 0.84, alpha: afford ? 1 : 0.82)
+        lockCoin.isHidden = gated
+        let bob = CGFloat(sin(Date().timeIntervalSinceReferenceDate * 3 + Double(i)) * 2)
+        let pillY = -30 - bob
+        lockPrice.position = CGPoint(x: gated ? -textW / 2 : -w / 2 + 28, y: pillY)
+        lockPill.position.y = pillY
+        lockCoin.position = CGPoint(x: -w / 2 + 16, y: pillY)
     }
 
     private func drawHero(_ s: GameSession, H: Double) {
@@ -680,7 +1005,11 @@ final class FarmScene: SKScene {
         let c = s.heroCanvas()
         hero.position = CGPoint(x: c.x, y: H - c.y)
         let footWorld = s.hero.pos?.y ?? (s.layout!.hero.y + s.camY)
-        hero.zPosition = CGFloat(footWorld + 8)
+        hero.zPosition = max(120, CGFloat(footWorld + 8))
+        hero.childNode(withName: "rim")?.alpha = CGFloat(s.day.night * 0.45)
+        if let rim = hero.childNode(withName: "rim") {
+            rim.position = CGPoint(x: 8, y: hero.size.height * 0.55)
+        }
     }
 
     private func drawCat(_ s: GameSession, H: Double) {
@@ -691,7 +1020,11 @@ final class FarmScene: SKScene {
         cat.anchorPoint = CGPoint(x: fr.ax / fr.w, y: (fr.h - fr.ay) / fr.h)
         cat.position = CGPoint(x: L.cat.x, y: H - L.cat.y)
         cat.isHidden = s.mode != "yard"
-        cat.zPosition = CGFloat(L.cat.y + s.camY)
+        cat.zPosition = max(110, CGFloat(L.cat.y + s.camY))
+        cat.childNode(withName: "rim")?.alpha = CGFloat(s.day.night * 0.28)
+        if let rim = cat.childNode(withName: "rim") {
+            rim.position = CGPoint(x: 0, y: cat.size.height * 0.45)
+        }
     }
 
     private func drawBanner(_ s: GameSession, H: Double) {
@@ -836,10 +1169,10 @@ final class FarmScene: SKScene {
             // instead of into the book and settings buttons.
             let t = Date().timeIntervalSinceReferenceDate
             let on = 0.7 + 0.3 * max(0, sin(t * 0.45))
-            // Steep enough that the wedge crosses the water under the back button, not through it.
-            let down = 0.32 + 0.12 * (0.5 + 0.5 * sin(t * 0.45))
-            let len = 480.0
-            let half = 0.035
+            // Steep enough that the wedge stays in the bay, under the coin pill.
+            let down = 0.95 + 0.08 * (0.5 + 0.5 * sin(t * 0.45))
+            let len = 520.0
+            let half = 0.05
             func tip(_ delta: Double) -> CGPoint {
                 let a = down + delta
                 return CGPoint(x: lamp.x - CGFloat(cos(a) * len), y: lamp.y - CGFloat(sin(a) * len))
@@ -994,6 +1327,14 @@ final class FarmScene: SKScene {
         let p = canvasPoint(t)
         let world = CGPoint(x: p.x, y: p.y + s.camY)
         guard let L = s.layout else { return }
+        let next = nextUnlockPlot(s.state)
+        if next >= 0, next < L.plots.count {
+            let g = L.plots[next]
+            if abs(world.x - g.x) < 80 && world.y > g.y - 48 && world.y < g.y + 56 {
+                s.tapPlot(next)
+                return
+            }
+        }
         for g in L.plots.reversed() where pointInQuad(world, g) {
             s.tapPlot(g.i)
             return
