@@ -5,6 +5,8 @@ import QinghaiCore
 final class AudioBox {
     private var day: AVAudioPlayer?
     private var night: AVAudioPlayer?
+    private var sea: AVAudioPlayer?
+    private var crickets: AVAudioPlayer?
     private var sfx: [String: AVAudioPlayer] = [:]
     private var started = false
     var volume: Double = 0.8
@@ -21,6 +23,14 @@ final class AudioBox {
         night?.volume = 0
         day?.prepareToPlay()
         night?.prepareToPlay()
+        if let u = bundleSFX("sea") { sea = try? AVAudioPlayer(contentsOf: u) }
+        if let u = bundleSFX("crickets") { crickets = try? AVAudioPlayer(contentsOf: u) }
+        sea?.numberOfLoops = -1
+        crickets?.numberOfLoops = -1
+        sea?.volume = 0
+        crickets?.volume = 0
+        sea?.prepareToPlay()
+        crickets?.prepareToPlay()
     }
 
     func startIfNeeded() {
@@ -28,6 +38,8 @@ final class AudioBox {
         started = true
         day?.play()
         night?.play()
+        sea?.play()
+        crickets?.play()
     }
 
     func mix(nightK: Double, weather: String) {
@@ -35,6 +47,9 @@ final class AudioBox {
         let master = Float(volume) * 0.28 * duck
         day?.volume = master * Float(1 - nightK)
         night?.volume = master * Float(nightK)
+        // Sea bed follows the music bus (volume), not the sound-effect toggle.
+        sea?.volume = Float(volume) * 0.22 * duck * (weather == "snow" ? 0.45 : 1)
+        crickets?.volume = Float(volume) * 0.16 * Float(nightK)
     }
 
     func play(_ name: String) {

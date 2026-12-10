@@ -2,6 +2,14 @@ import Foundation
 import UIKit
 import QinghaiCore
 
+final class LifeRNG {
+    var r = 0.31
+    func next() -> Double {
+        r = (r * 9301 + 49297).truncatingRemainder(dividingBy: 233280) / 233280
+        return r
+    }
+}
+
 final class DiskStore: KeyValueStore {
     let dir: URL
     init() {
@@ -63,6 +71,17 @@ final class GameSession: ObservableObject {
     var cine = Cine()
     var rain = RainSim(56)
     var snow = SnowSim(40)
+    let lifeRNG = LifeRNG()
+    lazy var gusts: Gusts = {
+        let rng = lifeRNG
+        return Gusts({ rng.next() })
+    }()
+    lazy var flyers: Flyers = {
+        let rng = lifeRNG
+        return Flyers({ rng.next() })
+    }()
+    var bird: Bird?
+    var dayKeyOverride: String?
     var hourOverride: Double?
     var weatherOverride: String?
     var heroAct: (kind: String, t: Double, dur: Double, plot: Int)?
@@ -91,7 +110,15 @@ final class GameSession: ObservableObject {
 
     func bootstrap(width: CGFloat, height: CGFloat, safeTop: CGFloat, safeBottom: CGFloat) {
         layout = computeYardLayout(viewW: width, viewH: height, safeTop: safeTop, safeBottom: safeBottom)
-        if !booted, let layout { camY = layout.camDefault }
+        if !booted, let layout {
+            camY = layout.camDefault
+            let b = layout.board
+            let rng = lifeRNG
+            bird = Bird([
+                Pt(b.minX - 36, b.maxY - 8),
+                Pt(b.minX + 18, b.minY + 8)
+            ], { rng.next() })
+        }
         guard !booted else { return }
         booted = true
         let wall = Date().timeIntervalSince1970 * 1000
@@ -121,8 +148,13 @@ final class GameSession: ObservableObject {
 
     func wallNow() -> Double { Date().timeIntervalSince1970 * 1000 }
     func now() -> Double { gameNow(state, wallNow()) }
-    var hour: Double { hourOverride ?? (Calendar.current.component(.hour, from: Date()) + Calendar.current.component(.minute, from: Date()) / 60) }
+    var hour: Double {
+        if let hourOverride { return hourOverride }
+        let cal = Calendar.current
+        return Double(cal.component(.hour, from: Date())) + Double(cal.component(.minute, from: Date())) / 60
+    }
     var day: DayLight { dayLight(hour) }
+    var festivalActive: Bool { festivalOn(state, dayKeyOverride ?? dayKeyOf(wallNow())) }
     var weatherKind: String {
         if let weatherOverride { return weatherOverride }
         return pickWeather(dayKeyOf(wallNow()))
@@ -169,6 +201,26 @@ final class GameSession: ObservableObject {
         snow.n = Int(40 * particles)
         rain.update(dt, layout.W, layout.H, wx == "rain" && mode == "yard")
         snow.update(dt, layout.W, layout.H, wx == "snow" && mode == "yard")
+        gusts.update(dt, layout.W)
+        let night = day.night > 0.55
+        var spots: [Spot] = []
+        var avoid: [Avoid] = []
+        for (i, g) in layout.plots.enumerated() where i < state.plots.count {
+            if state.plots[i].crop != nil {
+                spots.append(Spot(x: g.x, y: g.y - 36))
+            } else if !state.plots[i].unlocked {
+                spots.append(Spot(x: g.x, y: g.y - 10))
+            } else {
+                avoid.append(Avoid(x: g.x, y: g.y, r: 70))
+            }
+        }
+        if spots.isEmpty { spots.append(Spot(x: layout.hero.x + 80, y: layout.fieldBot * 0.2)) }
+        if wx == "clear" || night {
+            flyers.update(dt, night: night, box: FlyBox(x0: 40, x1: layout.W - 40, y0: 80, y1: layout.fieldBot), spots: spots, avoid: avoid)
+        }
+        let hc = heroCanvas()
+        let moving = hero.moving
+        bird?.update(dt, hero: (x: hc.x, y: hc.y, moving: moving && mode == "yard"))
         if wx == "rain" || wx == "snow" { soak(now()) }
         hudAlpha = cine.kind == "full" ? max(0.12, 1 - cine.p * 0.88) : 1
         if let b = banner {
@@ -469,6 +521,12 @@ final class GameSession: ObservableObject {
         case "night":
             hourOverride = 22
             weatherOverride = "clear"
+            state.ent = Entitlement(full: true)
+            fullGranted = true
+            state.life.projects = state.life.projects ?? [:]
+            state.life.projects?["festival"] = true
+            state.life.projects?["lighthouse"] = true
+            dayKeyOverride = "2026-12-12"
         case "rain":
             hourOverride = 15
             weatherOverride = "rain"
@@ -495,6 +553,18 @@ final class GameSession: ObservableObject {
             fish.t = 1
             fish.biteAt = 4
             fish.fishId = "bream"
+        case "pier-night":
+            mode = "pier"
+            hourOverride = 22
+            weatherOverride = "clear"
+            state.ent = Entitlement(full: true)
+            fullGranted = true
+            state.life.projects = state.life.projects ?? [:]
+            state.life.projects?["lighthouse"] = true
+            fish.phase = "waiting"
+            fish.t = 2
+            fish.biteAt = 5
+            fish.fishId = "moonfish"
         case "cook":
             mode = "kitchen"
             sheet = .cook

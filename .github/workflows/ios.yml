@@ -86,6 +86,7 @@ jobs:
             shot "$UDID" "$DIR" snow -shot snow
             shot "$UDID" "$DIR" closeup -shot closeup
             shot "$UDID" "$DIR" fishing -shot fishing
+            shot "$UDID" "$DIR" pier-night -shot pier-night
             shot "$UDID" "$DIR" cook -shot cook
             shot "$UDID" "$DIR" paywall -shot paywall
             shot "$UDID" "$DIR" orders -shot orders
