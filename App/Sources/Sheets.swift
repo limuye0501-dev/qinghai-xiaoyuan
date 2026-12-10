@@ -287,6 +287,14 @@ struct PaywallSheet: View {
     @ObservedObject var session: GameSession
     @ObservedObject var store: StoreService
     var body: some View {
+        GeometryReader { geo in
+            paywallBody
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        }
+        .background(Cozy.paper)
+    }
+
+    private var paywallBody: some View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("完整版").font(.system(size: 26, weight: .bold))
