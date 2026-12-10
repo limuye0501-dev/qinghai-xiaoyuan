@@ -91,10 +91,10 @@ final class FarmScene: SKScene {
         furrowLight.zPosition = 5.2
         soilSprite.zPosition = 1
         soilLift.texture = FarmScene.whiteTex
-        soilLift.color = SKColor(red: 0.72, green: 0.48, blue: 0.24, alpha: 1)
+        soilLift.color = SKColor(red: 0.90, green: 0.70, blue: 0.50, alpha: 1)
         soilLift.colorBlendFactor = 1
         soilLift.blendMode = .screen
-        soilLift.alpha = 0.30
+        soilLift.alpha = 0.52
         soilLift.zPosition = 1.4
         wetSprite.zPosition = 2
         snowBlanket.zPosition = 3
@@ -236,13 +236,13 @@ final class FarmScene: SKScene {
         if night > 0.02 && s.mode == "yard" {
             // Two prototype multiplies collapsed into one (env hue-multiply, then the day-cycle multiply),
             // then a navy veil and a moonlight screen. Above the soil and lawn, under the hero, cat and lamps.
-            envTint.color = SKColor(red: 0.16, green: 0.26, blue: 0.62, alpha: 1)
+            envTint.color = SKColor(red: 0.22, green: 0.28, blue: 0.70, alpha: 1)
             envTint.blendMode = .multiply
-            envTint.alpha = CGFloat(0.80 * night)
-            nightVeil.color = SKColor(red: 0.08, green: 0.15, blue: 0.36, alpha: 1)
-            nightVeil.alpha = CGFloat(0.38 * night)
-            moonLift.color = SKColor(red: 0.45, green: 0.62, blue: 0.86, alpha: 1)
-            moonLift.alpha = CGFloat(0.18 * night)
+            envTint.alpha = CGFloat(0.55 * night)
+            nightVeil.color = SKColor(red: 0.08, green: 0.18, blue: 0.55, alpha: 1)
+            nightVeil.alpha = CGFloat(0.48 * night)
+            moonLift.color = SKColor(red: 0.45, green: 0.62, blue: 1, alpha: 1)
+            moonLift.alpha = CGFloat(0.22 * night)
         } else if s.weatherKind == "rain" && s.mode == "yard" {
             envTint.color = SKColor(red: 0.55, green: 0.63, blue: 0.75, alpha: 1)
             envTint.blendMode = .multiply
@@ -325,7 +325,7 @@ final class FarmScene: SKScene {
             let image = renderer.image { ctx in
                 let c = ctx.cgContext
                 c.setFillColor(UIColor.white.cgColor)
-                c.setShadow(offset: .zero, blur: 12, color: UIColor.white.cgColor)
+                c.setShadow(offset: .zero, blur: 16, color: UIColor.white.cgColor)
                 let outline = fieldOutline(s, L: L)
                 if outline.count > 8 {
                     c.beginPath()
@@ -378,16 +378,7 @@ final class FarmScene: SKScene {
             acc = 0
             let ix = Double(p0.x) - cx, iy = Double(p0.y) - cy
             let mag = max(1, hypot(ix, iy))
-            let ox = Double(p0.x) + ix / mag * 7
-            let oy = Double(p0.y) + iy / mag * 4
-            let dirt = SKShapeNode(ellipseOf: CGSize(width: 36, height: 12))
-            dirt.fillColor = SKColor(red: 0.76, green: 0.58, blue: 0.36, alpha: 0.78)
-            dirt.strokeColor = .clear
-            dirt.position = CGPoint(x: CGFloat(ox), y: CGFloat(H - oy))
-            dirt.zRotation = CGFloat(atan2(p1.y - p0.y, p1.x - p0.x))
-            dirt.zPosition = 8
-            fringeRoot.addChild(dirt)
-            if n % 3 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
+            if n % 4 == 0, let img = ArtBook.shared.meadowIcon(flowers[n % flowers.count]) {
                 let sp = SKSpriteNode(texture: SKTexture(image: img))
                 let sc: CGFloat = 0.22
                 sp.size = CGSize(width: img.size.width * sc, height: img.size.height * sc)
@@ -492,8 +483,8 @@ final class FarmScene: SKScene {
         if soilSprite.texture == nil { soilSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_dry.png") }
         if wetSprite.texture == nil { wetSprite.texture = ArtBook.shared.texture(file: "assets/ui/soil_wet.png") }
         // Lift the dark soil texture toward a warm raked bed. The night grade above the field does the blue.
-        soilSprite.color = SKColor(red: 0.92, green: 0.74, blue: 0.50, alpha: 1)
-        soilSprite.colorBlendFactor = snow ? 0 : 0.34
+        soilSprite.color = SKColor(red: 0.93, green: 0.78, blue: 0.58, alpha: 1)
+        soilSprite.colorBlendFactor = snow ? 0 : 0.48
         soilLift.isHidden = snow || open == 0
         let fieldSize = CGSize(width: CGFloat(L.W), height: CGFloat(max(L.fieldBot, 1)))
         for sp in [soilSprite, soilLift, wetSprite, snowBlanket] {
@@ -504,13 +495,13 @@ final class FarmScene: SKScene {
         if s.weatherKind == "rain" { wetSprite.alpha = max(wetSprite.alpha, 0.22) }
         snowBlanket.color = SKColor(red: 223.0 / 255, green: 230.0 / 255, blue: 243.0 / 255, alpha: 1)
         snowBlanket.colorBlendFactor = 1
-        snowBlanket.alpha = 0.94
+        snowBlanket.alpha = 0.86
         // Four long furrows per unlocked row, the way the prototype traces the tilled field.
         let crests = CGMutablePath()
         for r in rows {
             let y0 = L.rowTop.indices.contains(r) ? L.rowTop[r] : 0
             let y1 = r + 1 < L.rowTop.count ? L.rowTop[r + 1] : y0 + 80
-            for k in 0..<4 {
+            for k in 0..<6 {
                 let base = y0 + (y1 - y0) * (0.18 + 0.2 * Double(k))
                 var started = false
                 let x0 = L.innerX(base, -1)
@@ -532,15 +523,15 @@ final class FarmScene: SKScene {
         furrowNode.isHidden = open == 0
         furrowLight.isHidden = open == 0
         if snow {
-            furrowNode.strokeColor = SKColor(red: 0.36, green: 0.45, blue: 0.65, alpha: 0.72)
-            furrowNode.lineWidth = 14
-            furrowLight.strokeColor = SKColor(white: 1, alpha: 0.82)
-            furrowLight.lineWidth = 5
+            furrowNode.strokeColor = SKColor(red: 0.45, green: 0.55, blue: 0.74, alpha: 0.38)
+            furrowNode.lineWidth = 7
+            furrowLight.strokeColor = SKColor(white: 1, alpha: 0.55)
+            furrowLight.lineWidth = 3
         } else {
-            furrowNode.strokeColor = SKColor(red: 0.59, green: 0.41, blue: 0.24, alpha: 0.48)
-            furrowNode.lineWidth = 10
-            furrowLight.strokeColor = SKColor(red: 0.91, green: 0.75, blue: 0.53, alpha: 0.62)
-            furrowLight.lineWidth = 3.6
+            furrowNode.strokeColor = SKColor(red: 0.55, green: 0.40, blue: 0.26, alpha: 0.28)
+            furrowNode.lineWidth = 9
+            furrowLight.strokeColor = SKColor(red: 0.96, green: 0.86, blue: 0.68, alpha: 0.72)
+            furrowLight.lineWidth = 5
         }
         placeFringe(s, L: L, H: H)
         // A few stable clods so empty earth isn't a flat slab.
@@ -663,7 +654,7 @@ final class FarmScene: SKScene {
                 cap.name = name
                 n.addChild(cap)
             }
-            let glow = SKShapeNode(circleOfRadius: 36)
+            let glow = SKShapeNode(circleOfRadius: 16)
             glow.position = CGPoint(x: 0, y: -22)
             glow.fillColor = SKColor(red: 1, green: 0.67, blue: 0.35, alpha: 0.55)
             glow.strokeColor = .clear
@@ -671,7 +662,7 @@ final class FarmScene: SKScene {
             glow.name = "glow"
             glow.zPosition = -1
             n.addChild(glow)
-            let core = SKShapeNode(circleOfRadius: 10)
+            let core = SKShapeNode(circleOfRadius: 6)
             core.position = CGPoint(x: 0, y: -22)
             core.fillColor = SKColor(red: 1, green: 0.93, blue: 0.75, alpha: 0.8)
             core.strokeColor = .clear
@@ -824,7 +815,7 @@ final class FarmScene: SKScene {
             } else { node.colorBlendFactor = 0 }
             if d.glow {
                 let glow = node.childNode(withName: "glow") as? SKShapeNode ?? {
-                    let g = SKShapeNode(circleOfRadius: 90)
+                    let g = SKShapeNode(circleOfRadius: 48)
                     g.fillColor = SKColor(red: 1, green: 0.62, blue: 0.28, alpha: 0.55)
                     g.strokeColor = .clear
                     g.blendMode = .add
@@ -847,8 +838,8 @@ final class FarmScene: SKScene {
         }
         let night = s.day.night
         let spots: [(Double, Double, CGFloat)] = [
-            (0.645, 0.055, 26), (0.43, 0.082, 22), (0.335, 0.07, 20), (0.56, 0.093, 22), (0.735, 0.04, 18),
-            (0.86, 0.135, 70), (0.105, 0.15, 56)
+            (0.645, 0.055, 16), (0.43, 0.082, 14), (0.335, 0.07, 14), (0.56, 0.093, 14), (0.735, 0.04, 12),
+            (0.86, 0.135, 34), (0.105, 0.15, 26)
         ]
         while warmGlows.count < spots.count {
             let n = SKShapeNode(circleOfRadius: 20)
@@ -888,30 +879,39 @@ final class FarmScene: SKScene {
             lockRoot.zPosition = 60
             let shackle = SKShapeNode()
             let arc = CGMutablePath()
-            arc.addArc(center: CGPoint(x: 0, y: 4), radius: 11, startAngle: .pi, endAngle: 0, clockwise: false)
-            arc.move(to: CGPoint(x: -11, y: 4))
-            arc.addLine(to: CGPoint(x: -11, y: -2))
-            arc.move(to: CGPoint(x: 11, y: 4))
-            arc.addLine(to: CGPoint(x: 11, y: -2))
+            arc.move(to: CGPoint(x: -11, y: -4))
+            arc.addLine(to: CGPoint(x: -11, y: 6))
+            arc.addArc(center: CGPoint(x: 0, y: 6), radius: 11, startAngle: .pi, endAngle: 0, clockwise: false)
+            arc.addLine(to: CGPoint(x: 11, y: -4))
             shackle.path = arc
-            shackle.strokeColor = SKColor(red: 0.29, green: 0.31, blue: 0.30, alpha: 1)
-            shackle.lineWidth = 6
+            shackle.strokeColor = SKColor(red: 0.22, green: 0.27, blue: 0.32, alpha: 1)
+            shackle.lineWidth = 5.5
             shackle.lineCap = .round
-            shackle.position = CGPoint(x: 0, y: 18)
+            shackle.lineJoin = .round
+            shackle.position = CGPoint(x: 0, y: 26)
+            shackle.zPosition = 2
             shackle.name = "shackle"
             lockRoot.addChild(shackle)
-            let body = SKShapeNode(rectOf: CGSize(width: 34, height: 26), cornerRadius: 7)
-            body.fillColor = SKColor(red: 0.91, green: 0.69, blue: 0.29, alpha: 1)
+            let body = SKShapeNode(rectOf: CGSize(width: 34, height: 26), cornerRadius: 6)
+            body.fillColor = SKColor(red: 0.93, green: 0.70, blue: 0.28, alpha: 1)
             body.strokeColor = SKColor(red: 0.42, green: 0.27, blue: 0.09, alpha: 1)
-            body.lineWidth = 3
-            body.position = CGPoint(x: 0, y: 4)
+            body.lineWidth = 2.5
+            body.position = CGPoint(x: 0, y: 8)
+            body.zPosition = 1
             body.name = "body"
             lockRoot.addChild(body)
-            let hole = SKShapeNode(circleOfRadius: 3.2)
-            hole.fillColor = SKColor(red: 0.42, green: 0.27, blue: 0.09, alpha: 1)
+            let hole = SKShapeNode(circleOfRadius: 3.4)
+            hole.fillColor = SKColor(red: 0.36, green: 0.24, blue: 0.08, alpha: 1)
             hole.strokeColor = .clear
-            hole.position = CGPoint(x: 0, y: -1)
+            hole.position = CGPoint(x: 0, y: 10)
+            hole.zPosition = 3
             lockRoot.addChild(hole)
+            let slot = SKShapeNode(rectOf: CGSize(width: 3.2, height: 7), cornerRadius: 1)
+            slot.fillColor = hole.fillColor
+            slot.strokeColor = .clear
+            slot.position = CGPoint(x: 0, y: 4)
+            slot.zPosition = 3
+            lockRoot.addChild(slot)
             lockPill.fillColor = SKColor(red: 1, green: 0.97, blue: 0.84, alpha: 1)
             lockPill.strokeColor = SKColor(red: 0.42, green: 0.27, blue: 0.09, alpha: 1)
             lockPill.lineWidth = 2.5
