@@ -1,0 +1,14 @@
+{
+  "name": "seaside-town",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "晴海小院 - farming-loop prototype (browser). Logic is platform-free for a later SpriteKit/SwiftUI port.",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "art": "python3 tools/process_art.py",
+    "test:logic": "node tests/logic.test.mjs",
+    "balance": "node tools/balance.mjs",
+    "test:e2e": "python3 tests/e2e.py"
+  }
+}
