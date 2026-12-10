@@ -115,8 +115,8 @@ final class GameSession: ObservableObject {
             let b = layout.board
             let rng = lifeRNG
             bird = Bird([
-                Pt(b.minX - 36, b.maxY - 8),
-                Pt(b.minX + 18, b.minY + 8)
+                Pt(b.minX - 86, b.midY + 10),
+                Pt(b.maxX + 70, b.minY + 24)
             ], { rng.next() })
         }
         guard !booted else { return }

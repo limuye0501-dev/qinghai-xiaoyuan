@@ -69,9 +69,14 @@ final class FarmScene: SKScene {
         let beak = SKShapeNode(rectOf: CGSize(width: 5, height: 3))
         beak.fillColor = SKColor(red: 0.9, green: 0.55, blue: 0.2, alpha: 1)
         beak.strokeColor = .clear
-        beak.position = CGPoint(x: 8, y: 0)
+        beak.position = CGPoint(x: 12, y: -1)
         beak.name = "beak"
         birdNode.addChild(beak)
+        let belly = SKShapeNode(ellipseOf: CGSize(width: 14, height: 8))
+        belly.fillColor = SKColor(red: 0.93, green: 0.86, blue: 0.7, alpha: 1)
+        belly.strokeColor = .clear
+        belly.position = CGPoint(x: -2, y: -3)
+        birdNode.addChild(belly)
         stage.addChild(hero)
         stage.addChild(cat)
         stage.addChild(skyTint)
@@ -234,7 +239,7 @@ final class FarmScene: SKScene {
             let image = renderer.image { ctx in
                 let c = ctx.cgContext
                 c.setFillColor(UIColor.white.cgColor)
-                c.setShadow(offset: .zero, blur: 14, color: UIColor.white.cgColor)
+                c.setShadow(offset: .zero, blur: 28, color: UIColor.white.cgColor)
                 for (i, g) in L.plots.enumerated() where i < s.state.plots.count && s.state.plots[i].unlocked {
                     let pts = [g.tl, g.tr, g.br, g.bl]
                     let cx = pts.reduce(0.0) { $0 + Double($1.x) } / 4
@@ -283,8 +288,8 @@ final class FarmScene: SKScene {
             soilSprite.color = SKColor(red: 0.42, green: 0.34, blue: 0.28, alpha: 1)
             soilSprite.colorBlendFactor = 0.4
         } else {
-            soilSprite.color = SKColor(red: 0.72, green: 0.5, blue: 0.28, alpha: 1)
-            soilSprite.colorBlendFactor = 0.28
+            soilSprite.color = SKColor(red: 0.78, green: 0.55, blue: 0.32, alpha: 1)
+            soilSprite.colorBlendFactor = 0.38
         }
         let fieldSize = CGSize(width: CGFloat(L.W), height: CGFloat(max(L.fieldBot, 1)))
         for sp in [soilSprite, wetSprite, snowBlanket] {
@@ -764,20 +769,26 @@ final class FarmScene: SKScene {
         lampGlow.alpha = lit ? CGFloat(0.55 + 0.35 * night) : 0
         beamShape.isHidden = !lit
         if lit {
+            // The tower stands on the right-hand headland, so the beam sweeps left across the bay
+            // instead of into the book and settings buttons.
             let t = Date().timeIntervalSinceReferenceDate
-            let on = max(0, sin(t * 0.5))
-            let ang = -0.05 + 0.32 * (1 - on)
-            let len = 560.0
-            let half = 0.07
+            let on = 0.55 + 0.45 * max(0, sin(t * 0.45))
+            let down = 0.22 + 0.38 * (0.5 + 0.5 * sin(t * 0.45))
+            let len = 780.0
+            let half = 0.08
+            func tip(_ delta: Double) -> CGPoint {
+                let a = down + delta
+                return CGPoint(x: lamp.x - CGFloat(cos(a) * len), y: lamp.y - CGFloat(sin(a) * len))
+            }
             let path = CGMutablePath()
             path.move(to: lamp)
-            path.addLine(to: CGPoint(x: lamp.x + CGFloat(cos(ang - half) * len), y: lamp.y - CGFloat(sin(ang - half) * len)))
-            path.addLine(to: CGPoint(x: lamp.x + CGFloat(cos(ang + half) * len), y: lamp.y - CGFloat(sin(ang + half) * len)))
+            path.addLine(to: tip(-half))
+            path.addLine(to: tip(half))
             path.closeSubpath()
             beamShape.path = path
             let snowDim = s.weatherKind == "snow" ? 0.7 : 1.0
             beamShape.fillColor = SKColor(red: 1, green: 0.95, blue: 0.78, alpha: 0.72)
-            beamShape.alpha = CGFloat(night * max(0.55, on) * snowDim)
+            beamShape.alpha = CGFloat(night * on * snowDim)
         }
     }
 
