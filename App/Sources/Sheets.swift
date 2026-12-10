@@ -82,11 +82,15 @@ struct PantrySheet: View {
                             Button(tr("卖1个")) { session.sellItem(id, false) }
                                 .font(.system(size: 14, weight: .bold))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .layoutPriority(1)
                                 .padding(.horizontal, 10).frame(minHeight: 40)
                                 .background(Cozy.leaf, in: Capsule())
                             Button(tr("全卖")) { session.sellItem(id, true) }
                                 .font(.system(size: 14, weight: .bold))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .layoutPriority(1)
                                 .padding(.horizontal, 10).frame(minHeight: 40)
                                 .background(Cozy.orange, in: Capsule())
                         }
